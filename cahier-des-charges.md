@@ -330,6 +330,7 @@ Choix incertain (Coding Agent, 22/10/2026), À décider Minipen. Relevé par FB 
 
 - Route `/party/:partyId/broadcast` : affichage plein écran optimisé pour vidéo-projecteur ou grand écran.
 - Affiche en temps réel le snapshot de la partie : `gameBoard` (questions, choix QCM, images, vidéos), liste des joueurs, scores par équipe, état de la partie (`lobby`, `round_active`).
+- Décidé par Minipen le 23/12/2026 : la zone affichant la liste des joueurs et des scores est agrandie pour occuper **au moins 20 % de la largeur** de l'écran de diffusion (détails en §4.9).
 - Pas de contrôles de jeu : interface en lecture seule pour le déroulement, synchronisée via Socket.IO. Résolu par Minipen le 21/10/2026 : l'ancienne formule « pas de contrôles animateur » est remplacée pour un seul lien. « Retour tableau » ouvre la page animateur dans un nouvel onglet (CA-48). L'écran de diffusion n'affiche jamais le jeton animateur, ni dans l'URL ni dans la page.
 - L'interface admin contient un lien « 📺 Ouvrir la diffusion (nouvel onglet) » pointant vers cette route.
 
@@ -1456,6 +1457,70 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
 - **Double buzz du même joueur :** Seul le premier buzz compte (règle existante : `playerId` déjà dans `buzzOrder` refuse le second buzz). L'heure du premier buzz est celle qui est prise en compte. Double appui rapide côté client : un seul son local est joué (le client désactive le bouton après le premier appui jusqu'à réception de la réponse ou timeout).
 - **Buzz refusé par le serveur alors que le son joueur est déjà parti :** Le joueur entend le son puis voit le message de refus (race condition acceptée). Le son côté animation n'est pas joué car le serveur n'ajoute pas le joueur à `buzzOrder` et n'émet pas d'événement `buzz_fx`.
 - **Joueur seul :** Si un seul joueur buzze (aucun autre joueur actif), la fenêtre se termine immédiatement et il est déclaré gagnant sans attente.
+
+---
+
+### 4.9 Écran de diffusion élargi et deux modes de réponse QCM (« Rapidité » et « Tout le monde répond »)
+
+**Comportement :**
+
+- **Écran de diffusion (`/party/:partyId/broadcast`) :** La zone qui affiche la liste des joueurs et les scores (classement, file de buzz selon les réglages du §4.6) est agrandie pour occuper **au moins 20 % de la largeur** de l'écran de diffusion. Le reste de la largeur reste dédié au contenu principal (`gameBoard`, transitions, tutoriels, modales §4.5, etc.).
+- **Deux modes de réponse QCM distincts** (uniquement pour les rounds de type quiz / QCM, `kind: "quiz"`) :
+  1. **Mode « Rapidité »** : les propositions de réponse sont affichées mais **verrouillées** pour tous les joueurs au départ de la question (aucune sélection de choix tant que le joueur n'a pas la main). Seul le joueur désigné comme ayant « la main » (premier de la file de buzz après décision §4.8, ou joueur suivant selon les règles de passage — voir points ouverts) peut sélectionner une réponse et la valider. Les autres joueurs peuvent buzzer pour entrer en file ; ils ne répondent pas en parallèle.
+  2. **Mode « Tout le monde répond »** : tous les joueurs peuvent sélectionner une proposition et **valider leur réponse en parallèle**. Le bouton de buzz devient un **bouton de validation** : le joueur doit d'abord sélectionner une réponse pour que l'action de validation soit active / autorisée. Si un joueur déclenche la validation sans avoir sélectionné de réponse, un **message temporaire** affiche le texte exact : **« Choisis d'abord une réponse ! »** (durée d'affichage et style visuel : choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen).
+- **Bonus de rapidité (mode « Tout le monde répond » uniquement) :** L'animateur dispose d'une option pour activer ou désactiver un **bonus de rapidité**. Lorsqu'il est actif, il ajoute **+1 point** au joueur qui valide en premier (premier buzz / validation enregistré par le serveur, en tenant compte du §4.8 si la compensation d'horodatage s'applique). Les conditions d'attribution du bonus (bonne réponse obligatoire ou non, report en cas de mauvaise première réponse) sont **non tranchées** — voir points ouverts.
+- Choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : libellés exacts des commandes animateur pour choisir le mode (« Rapidité » / « Tout le monde répond ») et pour activer le bonus de rapidité (+1 point), ainsi que leur emplacement dans l'interface admin (§2.5, panneau « Paramètres de la partie » ou réglage par manche).
+
+**Acteurs :**
+
+- Animateur : choisit le mode de réponse QCM (selon portée à décider), active ou désactive le bonus de rapidité en mode « Tout le monde répond », pilote la partie comme aujourd'hui (ouverture buzzer, pause, mode autonome §4.3).
+- Joueur : sélectionne et valide une réponse selon le mode actif ; voit le message « Choisis d'abord une réponse ! » en mode « Tout le monde répond » si validation sans choix.
+- Spectateurs (broadcast) : voient la zone joueurs/scores élargie (≥ 20 % de largeur) et le déroulement QCM sans contrôles.
+
+**Règles métier :**
+
+- **Décidé (Minipen, 23/12/2026) — largeur diffusion :** Sur `/party/:partyId/broadcast`, la colonne (ou bande) liste des joueurs + scores occupe **au moins 20 %** de la largeur du viewport de diffusion. Cette règle s'ajoute aux réglages du §4.6 (affichage du classement, scores On/Off, vue équipe/individuelle) : le contenu affiché dans cette zone suit toujours §4.6 ; seule la **taille minimale** de la zone est imposée ici.
+- **Décidé (Minipen, 23/12/2026) — mode « Rapidité » :**
+  - Au départ de la question (buzzer ouvert), les propositions QCM sont visibles et **non sélectionnables** pour les joueurs qui n'ont pas la main.
+  - Seul le premier joueur qui a buzzé (gagnant de la décision §4.8) peut répondre pour cette « passe ».
+  - Si ce joueur répond **faux**, il **ne peut plus buzzer** pour cette question et **ne peut plus reprendre la main** pour cette question.
+  - La **main passe au joueur suivant** (mécanisme exact de désignation du suivant : **À décider (Minipen)** — voir point ouvert 1).
+- **Décidé (Minipen, 23/12/2026) — mode « Tout le monde répond » :**
+  - Tous les joueurs peuvent répondre **en parallèle** (chaque joueur soumet son propre `quizChoiceIndex` via la validation).
+  - Le bouton de buzz devient un bouton de **validation** : tant qu'aucun choix n'est sélectionné, la validation est inactive ou refusée côté client ; côté serveur, une validation sans choix doit être refusée (`VALIDATION` ou équivalent).
+  - Message temporaire obligatoire si validation sans choix : **« Choisis d'abord une réponse ! »** (texte exact, sans variante).
+  - Bonus de rapidité : réglage animateur **on/off** ; si **on**, **+1 point** en plus des points du pack pour le joueur qui valide en premier (détails d'attribution : **À décider (Minipen)** — voir point ouvert 2).
+- **Cohérence avec §4.8 :** Les buzz et validations horodatés restent soumis à la fenêtre d'attente, à la compensation de latence et aux garde-fous du §4.8 lorsque ce mécanisme s'applique à l'action « buzz / validation ». En mode « Rapidité », la file `buzzOrder` et la désignation du gagnant de buzz conservent le rôle de file d'attente pour la main ; en mode « Tout le monde répond », chaque joueur peut valider une fois par question (double validation refusée — aligné sur la règle « un buzz par fenêtre » du §4.8, adaptée à la validation parallèle).
+- **Cohérence avec le scoring existant :** Les points de base (bonne / mauvaise réponse selon le pack) restent ceux définis dans le pack et le §2.5, sauf ajout explicite du **+1** du bonus de rapidité lorsqu'il est actif et attribué. Application d'une pénalité pack en mode « Rapidité » sur mauvaise réponse : **À décider (Minipen)** — voir point ouvert 5.
+- **Portée du réglage** (mode + bonus) : **À décider (Minipen)** — voir point ouvert 3.
+
+**Critères d'acceptation :**
+
+1. Sur `/party/:partyId/broadcast`, la zone liste des joueurs et scores occupe **au moins 20 %** de la largeur du viewport (mesurable en CSS ou en recette manuelle sur une résolution de référence ; choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : résolution ou seuil de test de recette).
+2. En mode « Rapidité », un joueur qui n'a pas la main ne peut pas sélectionner de proposition QCM tant que la main ne lui est pas attribuée.
+3. En mode « Rapidité », seul le joueur qui a buzzé en premier (après décision §4.8) peut soumettre une réponse lors de la première passe ; après une réponse fausse de ce joueur, il ne peut plus buzzer ni répondre pour cette question.
+4. En mode « Tout le monde répond », chaque joueur peut sélectionner une proposition et valider ; le bouton de validation n'est actif (ou n'envoie pas la requête) que si un choix est sélectionné, ou le serveur refuse avec message côté client affichant **« Choisis d'abord une réponse ! »**.
+5. En mode « Tout le monde répond », si le bonus de rapidité est activé par l'animateur, le joueur qui valide en premier reçoit **+1 point** en sus des règles de scoring applicables — sous réserve des conditions non tranchées au point ouvert 2 (tests de recette à préciser après décision Minipen).
+6. L'animateur peut activer ou désactiver le bonus de rapidité indépendamment du mode « Tout le monde répond » (le bonus ne s'applique que dans ce mode ; hors mode, l'option est sans effet ou masquée — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen).
+7. Les modes ne s'appliquent qu'aux questions QCM (`kind: "quiz"`) ; les autres types de rounds (questions libres, blind test, etc.) ne changent pas de mécanique du fait de ce réglage.
+
+**Cas limites :**
+
+- **Changement de mode en cours de partie :** non tranché tant que la portée (partie vs manche) est ouverte (point ouvert 3). Choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : appliquer le mode de la question en cours jusqu'à sa fin, ou basculer immédiatement.
+- **Mode autonome (§4.3) :** les deux modes QCM doivent être pilotables sans intervention animateur sur chaque buzz lorsque la manche est en mode autonome, sous réserve des règles de fin de question du mode actif (point ouvert 5 pour « Rapidité »).
+- **Joueur qui rejoint en cours de question :** comportement aligné sur les règles existantes d'arrivée en cours de route (§4.5) ; peut-il buzzer / valider selon le mode : à préciser après décision sur la portée et le verrouillage (points ouverts 3 et 4).
+- **Un seul joueur connecté :** en mode « Rapidité », ce joueur a la main dès qu'il buzz ; en mode « Tout le monde répond », validation seule sans classement de rapidité pertinent (bonus +1 sans concurrent : choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen).
+- **Égalité de validation au millisecond près (mode « Tout le monde répond ») :** appliquer la même logique d'arbitrage que le §4.8 (arrivée serveur ou heure estimée) pour départager le « premier » aux fins du bonus de rapidité, si le bonus est actif et les conditions du point ouvert 2 le permettent.
+
+**Points ouverts — À décider (Minipen) :**
+
+1. **Passage de la main en mode « Rapidité » :** après une mauvaise réponse, la main passe-t-elle au 2e joueur déjà dans la file de buzz, ou le buzzer se rouvre-t-il pour tous les autres joueurs n'ayant pas encore répondu faux ? Faut-il un délai limite (chrono) pour choisir une réponse une fois qu'on a la main ?
+2. **Bonus de rapidité (+1 point) en mode « Tout le monde répond » :** ne s'applique-t-il que si la réponse validée est bonne ? Si le premier joueur a faux, le bonus passe-t-il au premier joueur ayant donné la bonne réponse, ou personne ne le reçoit ?
+3. **Portée du réglage :** le choix entre « Rapidité » et « Tout le monde répond » (et l'option bonus de rapidité) se configure-t-il pour toute la partie ou par manche ? S'applique-t-il uniquement au mode autonome ou aussi au mode normal/animé ?
+4. **Verrouillage de la réponse en mode « Tout le monde répond » :** un joueur peut-il changer son choix tant qu'il n'a pas appuyé sur le buzzer, puis sa réponse est-elle définitivement verrouillée après validation ?
+5. **Fin de question et points en mode « Rapidité » :** arrêt immédiat dès qu'un joueur trouve la bonne réponse ; si tous les joueurs ont faux (ou fin du chrono), révélation et passage à la suite ; et en cas de mauvaise réponse, applique-t-on la pénalité du pack (si définie) ou 0 point ?
+
+**Statut :** Spécifié (points ouverts en attente de validation Minipen) — non implémenté.
 
 ---
 
