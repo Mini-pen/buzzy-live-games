@@ -1546,6 +1546,63 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
 
 ---
 
+### 4.10 Menu secret (cheat code) et refonte des avatars
+
+**Comportement :**
+
+- **Menu secret (avant création de partie) :** Sur l'écran d'accueil et/ou le parcours de **création de partie** (`/`, formulaire « Créer une partie » — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : écran(s) exacts), un **cheat code** (mécanisme exact : point ouvert) ouvre un **menu secret** non visible par défaut.
+- Le menu secret propose **deux options**, toutes deux **désactivées par défaut** (cases ou toggles — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : présentation UI) :
+  1. **« Activer les packs de tests »**
+  2. **« Activer les avatars de la famille »**
+- Les libellés affichés à l'écran pour ces deux options sont ceux-ci **mot pour mot** (Décidé Minipen, 23/12/2026), sauf si Minipen précise une variante de ponctuation plus tard.
+- **Packs de tests :** par défaut, les packs qualifiés de « tests » (liste exacte : point ouvert) sont **masqués** dans les listes de sélection de packs (`GET /api/packs`, ajout de manche, création de partie, etc.). Ils ne deviennent **visibles et sélectionnables** que lorsque **« Activer les packs de tests »** est activé dans le menu secret (selon la portée / persistance : point ouvert).
+- **Avatars de la famille :** les **30 photos** conservées dans `avatars/Cousinades_2026/` sont **mis de côté** et **masqués par défaut** du catalogue joueur. Ils ne sont **proposés au choix** sur `/join` (§2.2) que lorsque **« Activer les avatars de la famille »** est activé dans le menu secret.
+- **Refonte des avatars par défaut :** les avatars de base actuels sont **supprimés** du produit : fichiers `avatars/base/avatar_base_001.png` à `avatar_base_015.png` et `avatars/base/planche_avatars_visages_v2.svg` (chemins tels que listés par Minipen). Ils sont **remplacés** par de **nouveaux avatars** répartis en **2 ou 3 styles différents** (exemples donnés par Minipen : personnages kawaii, personnages stylisés, têtes d'animaux). Conception par **FB UIX Design**, validation finale par **Minipen** (styles et volumes : point ouvert).
+
+**Acteurs :**
+
+- Hôte / animateur : déclenche le cheat code avant de créer une partie et active ou non les options du menu secret.
+- Joueur : choisit un avatar dans le catalogue affiché (avatars par défaut refondus ; optionnellement avatars « famille » si l'hôte a activé l'option avant la partie).
+- Visiteurs sans menu secret : ne voient ni les packs de tests masqués ni les avatars famille dans les parcours standard.
+
+**Règles métier :**
+
+- **Décidé (Minipen, 23/12/2026) — déclenchement et moment :** le menu secret n'est accessible qu'**avant** la création de la partie (pas après `POST` création / pas sur l'admin d'une partie déjà créée — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : possibilité de rouvrir le menu sur l'accueil seulement).
+- **Décidé (Minipen, 23/12/2026) — options par défaut :** « Activer les packs de tests » et « Activer les avatars de la famille » sont **off** à l'ouverture du menu secret.
+- **Décidé (Minipen, 23/12/2026) — masquage packs de tests :** sans option activée, les packs de tests n'apparaissent pas dans les API / UI de sélection de packs. Avec option activée (selon portée validée), ils apparaissent comme les autres packs éligibles.
+- **Décidé (Minipen, 23/12/2026) — masquage avatars famille :** le scan catalogue (`/api/avatars`, §2.2) **exclut** par défaut le dossier `avatars/Cousinades_2026/` (ou marque ses entrées comme non sélectionnables et non listées — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : implémentation côté scan vs filtre API). Avec option activée, les 30 photos de ce dossier sont **ajoutées** au choix joueur.
+- **Décidé (Minipen, 23/12/2026) — refonte avatars par défaut :** après livraison des nouveaux assets validés, le catalogue par défaut ne référence plus `avatars/base/avatar_base_001.png` … `015.png` ni `planche_avatars_visages_v2.svg`. Le catalogue expose les nouveaux fichiers, regroupés en **2 ou 3 styles** (libellés de style : choix incertain jusqu'à validation UIX / Minipen). Une clé d'avatar par défaut (`defaultAvatarKey`) reste nécessaire (§2.2) : valeur après refonte **À décider (Minipen)** avec les assets UIX (point ouvert 4).
+- **Cohérence partie en cours :** les flags activés via le menu secret avant création doivent être **connus du serveur** au moment de la création de partie ou transmis avec la requête de création (choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : champs `Party` dédiés vs query / body de création) pour que les joueurs de cette partie voient le bon catalogue avatar et que l'animateur voie les bons packs.
+
+**Critères d'acceptation :**
+
+1. Sans avoir ouvert le menu secret, un hôte ne voit **aucun** pack classé « pack de tests » dans les listes (selon liste Minipen — point ouvert 3).
+2. Sans menu secret, un joueur sur `/join` ne voit **aucun** avatar issu de `avatars/Cousinades_2026/`.
+3. Après cheat code (mécanisme validé) et activation de **« Activer les packs de tests »** (portée validée), les packs de tests deviennent **sélectionnables** là où les packs standards le sont déjà.
+4. Après cheat code et activation de **« Activer les avatars de la famille »** (portée validée), les **30** avatars de `avatars/Cousinades_2026/` apparaissent dans le sélecteur d'avatar au join.
+5. Les deux libellés du menu secret sont exactement **« Activer les packs de tests »** et **« Activer les avatars de la famille »**.
+6. Après refonte livrée, `avatars/base/avatar_base_001.png` … `avatar_base_015.png` et `avatars/base/planche_avatars_visages_v2.svg` ne sont plus servis ni listés ; le catalogue propose des avatars répartis en **2 ou 3** styles distincts.
+7. Le menu secret et ses options sont accessibles **uniquement avant** la création de la partie (critère affiné après décision sur les écrans exacts et la persistance).
+
+**Cas limites :**
+
+- **Cheat code déclenché mais menu fermé sans valider :** les options restent aux valeurs par défaut (désactivées) — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : mémorisation des toggles entre deux ouvertures du menu dans la même session.
+- **Partie créée avec avatars famille activés :** un joueur ayant déjà rejoint avec un avatar « famille » si l'option est coupée sur une **autre** partie : comportement par partie, pas rétroactif sur parties existantes.
+- **Pack de tests ajouté sur disque après déploiement :** classement test vs standard suit la liste § point ouvert 3 ; tant que non listé, comportement par défaut non tranché — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen.
+- **Catalogue avatars vide pendant transition refonte :** interdit en production ; en dev, erreur `AVATAR_CATALOG_EMPTY` (§2.2) si aucun avatar publiable.
+- **Join avec clé d'avatar obsolète** (ancien `avatar_base_*` après refonte) : refus `AVATAR_INVALID` ou remplacement par défaut — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen.
+
+**Points ouverts — À décider (Minipen) :**
+
+1. **Déclencheur exact du cheat code :** par exemple 5 clics rapides sur le logo (utilisable sur mobile/tablette), séquence clavier, ou saisie d'un mot-clé.
+2. **Portée et persistance des options du menu secret :** uniquement pour la partie en cours de création, pour la session navigateur (`sessionStorage`), ou persistantes (`localStorage`) ?
+3. **Liste exacte des packs de tests** à masquer par défaut (quels fichiers de `games/` relèvent des packs de tests vs des packs standards).
+4. **Validation finale des nouveaux avatars :** styles retenus et nombre d'avatars par style (en attente des propositions de FB UIX Design).
+
+**Statut :** Spécifié (points ouverts en attente de validation Minipen) — non implémenté.
+
+---
+
 **Comportement :**
 
 - L'application héberge une bibliothèque de jeux accessible depuis l'interface admin et publique (lecture seule pour les visiteurs).
