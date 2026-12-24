@@ -330,6 +330,7 @@ Choix incertain (Coding Agent, 22/10/2026), À décider Minipen. Relevé par FB 
 
 - Route `/party/:partyId/broadcast` : affichage plein écran optimisé pour vidéo-projecteur ou grand écran.
 - Affiche en temps réel le snapshot de la partie : `gameBoard` (questions, choix QCM, images, vidéos), liste des joueurs, scores par équipe, état de la partie (`lobby`, `round_active`).
+- Décidé par Minipen le 23/12/2026 : la zone affichant la liste des joueurs et des scores est agrandie pour occuper **au moins 20 % de la largeur** de l'écran de diffusion (détails en §4.9).
 - Pas de contrôles de jeu : interface en lecture seule pour le déroulement, synchronisée via Socket.IO. Résolu par Minipen le 21/10/2026 : l'ancienne formule « pas de contrôles animateur » est remplacée pour un seul lien. « Retour tableau » ouvre la page animateur dans un nouvel onglet (CA-48). L'écran de diffusion n'affiche jamais le jeton animateur, ni dans l'URL ni dans la page.
 - L'interface admin contient un lien « 📺 Ouvrir la diffusion (nouvel onglet) » pointant vers cette route.
 
@@ -671,6 +672,7 @@ Cette section regroupe les évolutions produit décidées, au-delà du MVP actue
 - Choix incertain (Specs Writer, 21/10/2026), à confirmer par Minipen : pendant le décompte du buzzer, la question est déjà affichée, donc un joueur qui rejoint compte comme prêt.
 - À décider par Minipen : un bouton qui permet à l'animateur de forcer le départ. Il n'est pas prévu pour l'instant. Cette note est remplacée. Décidé par Minipen le 21/10/2026 : même si tout le monde n'est pas prêt, l'animateur peut lancer manuellement la question. Choix incertain (Specs Writer, 21/10/2026), à confirmer par Minipen : « lancer manuellement la question » veut dire que l'animateur démarre le décompte du buzzer, ou ouvre directement le buzzer si ce décompte vaut 0.
 - Décidé par Minipen le 21/10/2026 : la liste des joueurs, sur tous les écrans (animateur, joueur et diffusion), montre qui est prêt. Une coche verte est devant le nom de chaque joueur prêt. Un petit sablier orange est devant le nom de chaque joueur qui ne l'est pas. Ces deux icônes ne s'affichent que si le mode « Prêt ? » est actif. Mot pour mot : « met une coche verte pour les prets, et un petit sablier orange pour les 'pas prets' ». La proposition d'un emplacement vide, de la largeur de la coche, devant un joueur pas encore prêt, est remplacée par ce sablier. Proposition de Design UI, à confirmer par Minipen : le vert est `#1E7A3C` et l'orange est `#F07800`, les mêmes que le bouton « Prêt ! » et « Prêt ? ». Les deux icônes ont la même taille, égale à la hauteur du texte du nom, pour que les noms restent alignés.
+- Décidé par Minipen le 23/12/2026 : lorsque le mode « Prêt ? » est actif **entre deux questions**, l'**écran de victoire / résultats** de la question précédente (écran d'attente §4.9 pour les manches QCM en modes « Rapidité » ou « Tout le monde répond », sinon modale ou visuel de résultats déjà spécifiés dans cette section) reste **affiché pendant toute la durée** de l'attente « Prêt ? ». Les icônes de statut prêt (coche verte / sablier orange dans la liste des joueurs, paragraphe précédent) restent **bien visibles** dans la liste des joueurs pendant cette attente.
 - `countdownDurationSec` (défaut 5, minimum 0) est le décompte d'ouverture du buzzer, après l'affichage de la question. Si le mode « Prêt ? » est actif, ce départ attend la fin de l'attente « Prêt ? ». L'ancienne borne « 3 à 10 secondes » et l'ancien départ « après Prêt » sont remplacés. La pause avant la question suivante est un autre réglage, `nextQuestionCountdownSec` (défaut 5 secondes, 0 = pas de décompte). Elle ne réutilise pas `countdownDurationSec`. Les deux se règlent dans l'interface animateur.
 - L'écran plein cadre de cette section (score ou rang selon CA-20, bouton « Suivant ») n'est plus la modale de point. Pendant la pause entre deux questions, le téléphone et le grand écran montrent la modale de la maquette, puis le bandeau du CA-49. Choix incertain (Specs Writer, 21/10/2026), à confirmer par Minipen : le CA-20 et le bouton « Suivant » restent valables pour l'écran de fin de partie. Choix incertain du même jour : sur l'écran de diffusion, le décompte du buzzer reste affiché comme aujourd'hui, en grands chiffres, en plus de son affichage dans le bouton joueur. Un changement de l'un ou l'autre réglage en cours de partie s'applique à partir de la question suivante. Le maximum reste 10 s pour le buzzer et 30 s pour l'entre-questions.
 
@@ -1456,6 +1458,149 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
 - **Double buzz du même joueur :** Seul le premier buzz compte (règle existante : `playerId` déjà dans `buzzOrder` refuse le second buzz). L'heure du premier buzz est celle qui est prise en compte. Double appui rapide côté client : un seul son local est joué (le client désactive le bouton après le premier appui jusqu'à réception de la réponse ou timeout).
 - **Buzz refusé par le serveur alors que le son joueur est déjà parti :** Le joueur entend le son puis voit le message de refus (race condition acceptée). Le son côté animation n'est pas joué car le serveur n'ajoute pas le joueur à `buzzOrder` et n'émet pas d'événement `buzz_fx`.
 - **Joueur seul :** Si un seul joueur buzze (aucun autre joueur actif), la fenêtre se termine immédiatement et il est déclaré gagnant sans attente.
+
+---
+
+### 4.9 Écran de diffusion élargi et deux modes de réponse QCM (« Rapidité » et « Tout le monde répond »)
+
+**Comportement :**
+
+- **Écran de diffusion (`/party/:partyId/broadcast`) :** La zone qui affiche la liste des joueurs et les scores (classement, file de buzz selon les réglages du §4.6) est agrandie pour occuper **au moins 20 % de la largeur** de l'écran de diffusion. Le reste de la largeur reste dédié au contenu principal (`gameBoard`, transitions, tutoriels, modales §4.5, etc.).
+- **Deux modes de réponse QCM distincts** (uniquement pour les rounds de type quiz / QCM, `kind: "quiz"`), **configurés par manche** (voir règles métier) :
+  1. **Mode « Rapidité »** : les propositions de réponse sont affichées mais **verrouillées** pour tous les joueurs au départ de la question (aucune sélection de choix tant que le joueur n'a pas la main). Seul le joueur qui a **la main** (premier de la file `buzzOrder` après décision §4.8, puis joueur suivant dans cette file après chaque mauvaise réponse) peut sélectionner une réponse et la valider. Les autres joueurs peuvent buzzer pour entrer en file ; ils ne répondent pas en parallèle.
+  2. **Mode « Tout le monde répond »** : tous les joueurs peuvent sélectionner une proposition et **valider leur réponse en parallèle**. Le bouton de buzz devient un **bouton de validation** : le joueur doit d'abord sélectionner une réponse pour que l'action de validation soit active / autorisée. Si un joueur déclenche la validation sans avoir sélectionné de réponse, un **message temporaire** affiche le texte exact : **« Choisis d'abord une réponse ! »** (durée d'affichage et style visuel : choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen).
+- **Bonus de rapidité (mode « Tout le monde répond » uniquement) :** L'animateur dispose d'une option pour activer ou désactiver un **bonus de rapidité**. Lorsqu'il est actif, il ajoute **+1 point** au **premier joueur qui valide la bonne réponse** (voir règles métier) ; le « plus rapide » pour ce bonus et pour l'affichage sur l'écran d'attente suit l'horodatage §4.8 lorsqu'il s'applique.
+- **Écran d'attente entre les questions** (écran de transition / résultats affiché entre la fin d'une question QCM et le décompte ou l'affichage de la question suivante, en coordination avec `nextQuestionCountdownSec` §4.5 / CA-49) :
+  - Affiché au minimum sur le **grand écran de diffusion** ; choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : même écran sur le téléphone joueur et l'interface animateur.
+  - **Mode « Rapidité » :** afficher le **pseudo du joueur qui a gagné** la question (celui qui a apporté la bonne réponse et mis fin à la question), et **la bonne réponse affichée sous ce pseudo** (libellé de la proposition ou texte issu du pack — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : format exact du libellé).
+  - **Mode « Tout le monde répond » :** afficher un **diagramme en barres verticales** : pour **chaque proposition de réponse**, une barre indique le **pourcentage** et le **nombre de votes** (validations) reçus.
+    - La barre de la **bonne réponse** est en **vert**.
+    - Les barres des **autres** propositions (mauvaises réponses) sont en **orange**.
+    - **Au-dessus de la barre de la bonne réponse**, afficher le **pseudo du joueur le plus rapide** à avoir validé la bonne réponse (premier parmi ceux qui ont donné la bonne réponse, selon §4.8).
+- Choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : libellés exacts des commandes animateur pour choisir le mode (« Rapidité » / « Tout le monde répond ») et pour activer le bonus de rapidité (+1 point), nom du champ dans `mancheScript`, et emplacement dans l'interface admin (configuration de la manche).
+
+**Acteurs :**
+
+- Animateur : configure **par manche** le mode de réponse QCM et le bonus de rapidité (mode « Tout le monde répond »), pilote la partie comme aujourd'hui (ouverture buzzer, pause, mode autonome §4.3).
+- Joueur : sélectionne et valide une réponse selon le mode actif de la manche ; voit le message « Choisis d'abord une réponse ! » en mode « Tout le monde répond » si validation sans choix.
+- Spectateurs (broadcast) : voient la zone joueurs/scores élargie (≥ 20 % de largeur), le déroulement QCM, et l'**écran d'attente entre les questions** selon le mode de la manche.
+
+**Règles métier :**
+
+- **Décidé (Minipen, 23/12/2026) — largeur diffusion :** Sur `/party/:partyId/broadcast`, la colonne (ou bande) liste des joueurs + scores occupe **au moins 20 %** de la largeur du viewport de diffusion. Cette règle s'ajoute aux réglages du §4.6 (affichage du classement, scores On/Off, vue équipe/individuelle) : le contenu affiché dans cette zone suit toujours §4.6 ; seule la **taille minimale** de la zone est imposée ici.
+- **Décidé (Minipen, 23/12/2026) — portée du mode :** Le choix entre **« Rapidité »** et **« Tout le monde répond »** se fait **pour la manche** (configuration par entrée du `mancheScript`, sur le même principe que `broadcastViewMode` au §4.6). Toutes les questions QCM de cette manche utilisent le mode choisi. La portée du réglage **bonus de rapidité** (même niveau manche ou autre) n'est pas explicitée par Minipen : choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen — par défaut de rédaction, il suit la même configuration que le mode de la manche.
+- **Décidé (Minipen, 23/12/2026) — mode « Rapidité » :**
+  - Au départ de la question (buzzer ouvert), les propositions QCM sont visibles et **non sélectionnables** pour les joueurs qui n'ont pas la main.
+  - Seul le joueur qui a **la main** peut soumettre une réponse pour cette passe (en premier : gagnant du buzz §4.8 ; ensuite : joueur suivant dans la file).
+  - Si ce joueur répond **faux**, il **ne peut plus buzzer** pour cette question et **ne peut plus reprendre la main** pour cette question.
+  - **La main passe au joueur suivant dans la liste (file) des buzzers** (`buzzOrder` : le prochain `playerId` encore éligible dans l'ordre de la file, après exclusion des joueurs ayant déjà répondu faux).
+- **Décidé (Minipen, 23/12/2026) — mode « Tout le monde répond » :**
+  - Tous les joueurs peuvent répondre **en parallèle** (chaque joueur soumet son propre `quizChoiceIndex` via la validation).
+  - Le bouton de buzz devient un bouton de **validation** : tant qu'aucun choix n'est sélectionné, la validation est inactive ou refusée côté client ; côté serveur, une validation sans choix doit être refusée (`VALIDATION` ou équivalent).
+  - Message temporaire obligatoire si validation sans choix : **« Choisis d'abord une réponse ! »** (texte exact, sans variante).
+  - **Bonus de rapidité (+1 point) :** réglage animateur **on/off** pour la manche (sous réserve du choix incertain de portée ci-dessus). S'il est **on**, le **+1 point** est attribué au **premier joueur qui valide la bonne réponse** uniquement (pas au premier validateur tout court si sa réponse est fausse). Si le premier joueur à valider a **faux**, le bonus revient au **premier joueur ayant validé la bonne réponse**. Si personne n'a validé la bonne réponse, aucun bonus de rapidité n'est attribué.
+- **Décidé (Minipen, 23/12/2026) — écran d'attente entre les questions :**
+  - S'affiche après clôture de la question QCM, pendant la phase d'attente avant la question suivante. Choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : enchaînement exact avec le décompte `nextQuestionCountdownSec` (CA-49) et la modale « Point pour … » lorsque ceux-ci s'appliquent encore.
+  - **Cohérence avec §4.5 — attente « Prêt ? » :** lorsque le mode « Prêt ? » est actif entre deux questions, cet écran de victoire / résultats reste affiché **pendant toute la durée** de l'attente « Prêt ? » (décision §4.5). Les coches vertes et sabliers orange de la liste des joueurs (§4.5) restent visibles pendant cette attente ; l'écran de résultats ne les masque pas.
+  - **Mode « Rapidité » :** contenu minimal = **pseudo** du gagnant de la question, avec **la bonne réponse affichée en dessous du pseudo**.
+  - **Mode « Tout le monde répond » :** diagramme à barres verticales (une barre par proposition) avec **pourcentage** et **nombre de votes** ; barre de la bonne réponse **verte**, autres **orange** ; **pseudo du plus rapide** ayant donné la bonne réponse affiché **au-dessus** de la barre verte.
+  - Les pourcentages se calculent sur le nombre de joueurs ayant **validé** au moins une réponse pour cette question (dénominateur : validations enregistrées, pas les joueurs connectés sans validation — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen).
+- **Cohérence avec §4.8 :** Les buzz et validations horodatés restent soumis à la fenêtre d'attente, à la compensation de latence et aux garde-fous du §4.8. En mode « Rapidité », `buzzOrder` sert de file pour la main ; en mode « Tout le monde répond », chaque joueur valide au plus une fois par question (double validation refusée). Pour le bonus et le pseudo « plus rapide » sur la bonne réponse, le classement des validations correctes utilise la même logique de temps que §4.8 (heure estimée, égalité → arrivée serveur).
+- **Cohérence avec le scoring existant :** Les points de base (bonne / mauvaise réponse selon le pack) restent ceux du pack et du §2.5, plus le **+1** du bonus de rapidité lorsqu'il est actif et attribué selon la règle ci-dessus.
+
+**Critères d'acceptation :**
+
+1. Sur `/party/:partyId/broadcast`, la zone liste des joueurs et scores occupe **au moins 20 %** de la largeur du viewport (mesurable en CSS ou en recette manuelle sur une résolution de référence ; choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : résolution ou seuil de test de recette).
+2. Chaque manche du `mancheScript` de type quiz permet de choisir le mode « Rapidité » ou « Tout le monde répond » ; toutes les questions QCM de cette manche respectent ce mode.
+3. En mode « Rapidité », un joueur qui n'a pas la main ne peut pas sélectionner de proposition QCM tant que la main ne lui est pas attribuée.
+4. En mode « Rapidité », seul le joueur qui a la main peut soumettre une réponse ; après une réponse fausse, ce joueur ne peut plus buzzer ni répondre pour cette question, et la main est offerte au **joueur suivant dans `buzzOrder`** (parmi les joueurs encore éligibles).
+5. En mode « Tout le monde répond », chaque joueur peut sélectionner une proposition et valider ; le bouton de validation n'est actif (ou n'envoie pas la requête) que si un choix est sélectionné, ou le serveur refuse avec message côté client affichant **« Choisis d'abord une réponse ! »**.
+6. En mode « Tout le monde répond », avec bonus de rapidité **activé** : si le premier validateur a faux, le **+1 point** est attribué au premier joueur qui a validé la **bonne** réponse ; si le premier validateur a bon, il reçoit le **+1** ; si aucun joueur n'a validé la bonne réponse, **aucun** bonus de rapidité n'est attribué.
+7. En mode « Tout le monde répond », avec bonus de rapidité **désactivé** : aucun **+1** n'est ajouté ; les points pack s'appliquent normalement.
+8. **Écran d'attente — mode « Rapidité » :** sur le grand écran de diffusion, entre deux questions QCM de la manche, le **pseudo du joueur qui a gagné** la question précédente est affiché, avec **la bonne réponse lisible immédiatement sous le pseudo**.
+9. **Écran d'attente — mode « Tout le monde répond » :** sur le grand écran, un diagramme en barres verticales montre pour chaque proposition le **pourcentage** et le **nombre de votes** ; la barre de la bonne réponse est **verte**, les autres **orange** ; le **pseudo du plus rapide** ayant validé la bonne réponse apparaît **au-dessus** de la barre verte.
+10. **Écran d'attente — mode « Prêt ? » actif (§4.5) :** entre deux questions, l'écran de victoire / résultats de la question précédente (§4.9 selon le mode de la manche) reste affiché **sans interruption** pendant toute l'attente « Prêt ? » ; sur animateur, joueur et diffusion, les **coches vertes** et **sabliers orange** devant les noms dans la liste des joueurs restent visibles pendant cette attente.
+11. Les modes ne s'appliquent qu'aux questions QCM (`kind: "quiz"`) ; les autres types de rounds ne changent pas de mécanique du fait de ce réglage.
+
+**Cas limites :**
+
+- **Modification du mode en cours de manche :** le mode est fixé pour la manche ; un changement de configuration s'applique aux manches suivantes (choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : possibilité de modifier avant le premier lancement de la manche uniquement).
+- **Mode autonome (§4.3) :** les deux modes QCM et l'écran d'attente doivent fonctionner sans intervention animateur sur chaque buzz ; le périmètre autonome vs normal reste **À décider (Minipen)** (point ouvert 5).
+- **Joueur qui rejoint en cours de question :** comportement aligné sur §4.5 ; éligibilité au buzz / validation selon le mode : à préciser après décision sur le verrouillage (point ouvert 3).
+- **Un seul joueur connecté :** en mode « Rapidité », ce joueur a la main dès qu'il buzz ; en mode « Tout le monde répond », une seule barre peut porter 100 % / 1 vote.
+- **Égalité au millisecond près (mode « Tout le monde répond ») :** même arbitrage §4.8 pour « plus rapide » (bonus +1 si actif, pseudo au-dessus de la barre verte).
+- **Écran d'attente — 0 vote sur une proposition :** afficher **0 %** et **0 vote** (libellé singulier/pluriel : choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen).
+- **Écran d'attente — aucun joueur n'a trouvé la bonne réponse :** en mode « Tout le monde répond », les barres reflètent la répartition des votes ; **pas de pseudo** au-dessus de la barre verte (aucun « plus rapide » sur la bonne réponse). En mode « Rapidité », **pas de gagnant** : choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : texte affiché à la place du pseudo (ex. absence de gagnant) ; **la bonne réponse sous le pseudo** (décision Minipen) ne s'applique que lorsqu'un gagnant est affiché — affichage isolé de la bonne réponse sans pseudo non tranché.
+- **Écran d'attente — file vide après mauvaise réponse (mode « Rapidité ») :** voir point ouvert 1 (buzzer rouvert ou fin de question).
+- **Attente « Prêt ? » avec écran de résultats affiché :** le bouton « Prêt ? » / « Prêt ! » côté joueur est utilisable pendant que l'écran de résultats reste visible sur le grand écran ; les mises à jour de coches / sabliers dans la liste des joueurs continuent en temps réel (§4.5, CA alignés sur les règles existantes des icônes prêt).
+
+**Points ouverts — À décider (Minipen) :**
+
+1. **Mode « Rapidité » — file vide après une mauvaise réponse :** si le joueur qui a la main répond faux et qu'**aucun autre joueur** n'est encore dans la file de buzz, le buzzer reste-t-il ouvert pour les autres joueurs n'ayant pas encore répondu faux jusqu'à la fin du chrono, ou la question s'arrête-t-elle ?
+2. **Mode « Rapidité » — chrono de réponse et pénalité :** faut-il un **délai limite** pour choisir sa réponse une fois qu'on a la main, et une mauvaise réponse applique-t-elle la **pénalité du pack** (points négatifs si définis) ou **0 point** ?
+3. **Mode « Tout le monde répond » — verrouillage après buzz :** un joueur peut-il **modifier sa sélection** avant d'appuyer sur le buzzer de validation, puis sa réponse est-elle **définitivement verrouillée** après validation ?
+4. **Mode « Tout le monde répond » — pseudo du plus rapide sur le diagramme :** le pseudo au-dessus de la barre verte s'affiche-t-il **même lorsque** l'option « bonus de rapidité » (+1 pt) est **désactivée**, ou **uniquement** quand le bonus est actif ?
+5. **Mode autonome vs mode normal :** le choix du mode **par manche** s'applique-t-il **uniquement** en mode autonome ou **aussi** en mode normal/animé ?
+
+**Statut :** Spécifié (points ouverts en attente de validation Minipen) — non implémenté.
+
+---
+
+### 4.10 Menu secret (cheat code) et refonte des avatars
+
+**Comportement :**
+
+- **Menu secret (avant création de partie) :** Sur l'écran d'accueil et/ou le parcours de **création de partie** (`/`, formulaire « Créer une partie » — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : écran(s) exacts), **sept clics sur le logo** (avant la création de la partie) ouvrent un **menu secret** non visible par défaut. Choix incertain (Specs Writer, 24/12/2026), à confirmer par Minipen : délai maximal ou fenêtre temporelle entre les sept clics (clics « rapides » ou non), et quel élément UI compte comme « le logo » sur chaque écran concerné.
+- Le menu secret propose **deux options**, toutes deux **désactivées par défaut** (cases ou toggles — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : présentation UI) :
+  1. **« Activer les packs de tests »**
+  2. **« Activer les avatars de la famille »**
+- Les libellés affichés à l'écran pour ces deux options sont ceux-ci **mot pour mot** (Décidé Minipen, 23/12/2026), sauf si Minipen précise une variante de ponctuation plus tard.
+- **Packs de tests :** par défaut, les packs qualifiés de « tests » (liste exacte : point ouvert) sont **masqués** dans les listes de sélection de packs (`GET /api/packs`, ajout de manche, création de partie, etc.). Ils ne deviennent **visibles et sélectionnables** que lorsque **« Activer les packs de tests »** est activé dans le menu secret (selon la portée / persistance : point ouvert).
+- **Avatars de la famille :** les **30 photos** conservées dans `avatars/Cousinades_2026/` sont **mis de côté** et **masqués par défaut** du catalogue joueur. Ils ne sont **proposés au choix** sur `/join` (§2.2) que lorsque **« Activer les avatars de la famille »** est activé dans le menu secret.
+- **Refonte des avatars par défaut :** les avatars de base actuels `avatars/base/avatar_base_001.png` à `avatar_base_015.png` et `avatars/base/planche_avatars_visages_v2.svg` sont **supprimés** du produit et **remplacés** par **27** fichiers PNG carrés **256×256** validés par Minipen (produits par FB UIX Design), tous sous `avatars/base/` : **9** fichiers préfixés `kawaii_*` (personnages kawaii), **9** `stylise_*` (personnages stylisés), **9** `animal_*` (têtes d'animaux). Les **30** photos de `avatars/Cousinades_2026/` ne sont **pas** modifiées par cette refonte (elles restent soumises au menu secret « Activer les avatars de la famille »).
+
+**Acteurs :**
+
+- Hôte / animateur : déclenche le menu secret par **7 clics sur le logo** avant de créer une partie et active ou non les options du menu secret.
+- Joueur : choisit un avatar dans le catalogue affiché (avatars par défaut refondus ; optionnellement avatars « famille » si l'hôte a activé l'option avant la partie).
+- Visiteurs sans menu secret : ne voient ni les packs de tests masqués ni les avatars famille dans les parcours standard.
+
+**Règles métier :**
+
+- **Décidé (Minipen, 23/12/2026) — moment :** le menu secret n'est accessible qu'**avant** la création de la partie (pas après `POST` création / pas sur l'admin d'une partie déjà créée — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : possibilité de rouvrir le menu sur l'accueil seulement).
+- **Décidé (Minipen, 24/12/2026) — déclencheur du cheat code :** **7 clics sur le logo** (sur l'écran d'accueil ou le parcours de création, avant création de partie) ouvrent le menu secret. Choix incertain (Specs Writer, 24/12/2026), à confirmer par Minipen : fenêtre temporelle entre les clics et identification exacte du logo cliquable.
+- **Décidé (Minipen, 23/12/2026) — options par défaut :** « Activer les packs de tests » et « Activer les avatars de la famille » sont **off** à l'ouverture du menu secret.
+- **Décidé (Minipen, 23/12/2026) — masquage packs de tests :** sans option activée, les packs de tests n'apparaissent pas dans les API / UI de sélection de packs. Avec option activée (selon portée validée), ils apparaissent comme les autres packs éligibles.
+- **Décidé (Minipen, 23/12/2026) — masquage avatars famille :** le scan catalogue (`/api/avatars`, §2.2) **exclut** par défaut le dossier `avatars/Cousinades_2026/` (ou marque ses entrées comme non sélectionnables et non listées — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : implémentation côté scan vs filtre API). Avec option activée, les 30 photos de ce dossier sont **ajoutées** au choix joueur.
+- **Décidé (Minipen, 23/12/2026) — refonte avatars par défaut validée :** le catalogue par défaut (`/api/avatars`, §2.2) expose les **27** PNG **256×256** sous `avatars/base/` : préfixes `kawaii_*` (×9), `stylise_*` (×9), `animal_*` (×9). Il ne référence plus `avatar_base_001.png` … `avatar_base_015.png` ni `planche_avatars_visages_v2.svg`. Les trois familles de style correspondent aux libellés **kawaii**, **stylisé**, **animal** (libellés d'affichage dans le sélecteur joueur : choix incertain (Specs Writer, 24/12/2026), à confirmer par Minipen). Une clé d'avatar par défaut (`defaultAvatarKey`, §2.2) reste requise : choix incertain (Specs Writer, 24/12/2026), à confirmer par Minipen : quelle clé parmi les 27 nouveaux fichiers.
+- **Cohérence partie en cours :** les flags activés via le menu secret avant création doivent être **connus du serveur** au moment de la création de partie ou transmis avec la requête de création (choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : champs `Party` dédiés vs query / body de création) pour que les joueurs de cette partie voient le bon catalogue avatar et que l'animateur voie les bons packs.
+
+**Critères d'acceptation :**
+
+1. **Sept clics sur le logo** avant création de partie ouvrent le menu secret (sur les écrans concernés par l'accueil / la création).
+2. Sans avoir ouvert le menu secret, un hôte ne voit **aucun** pack classé « pack de tests » dans les listes (selon liste Minipen — point ouvert 2).
+3. Sans menu secret, un joueur sur `/join` ne voit **aucun** avatar issu de `avatars/Cousinades_2026/`.
+4. Après ouverture du menu secret et activation de **« Activer les packs de tests »** (portée validée), les packs de tests deviennent **sélectionnables** là où les packs standards le sont déjà.
+5. Après ouverture du menu secret et activation de **« Activer les avatars de la famille »** (portée validée), les **30** avatars de `avatars/Cousinades_2026/` apparaissent dans le sélecteur d'avatar au join.
+6. Les deux libellés du menu secret sont exactement **« Activer les packs de tests »** et **« Activer les avatars de la famille »**.
+7. Le catalogue par défaut liste **27** avatars PNG **256×256** dans `avatars/base/` (**9** `kawaii_*`, **9** `stylise_*`, **9** `animal_*`) et ne sert plus `avatar_base_001.png` … `015.png` ni `planche_avatars_visages_v2.svg`.
+8. Le menu secret et ses options sont accessibles **uniquement avant** la création de la partie (critère affiné après décision sur les écrans exacts et la persistance).
+
+**Cas limites :**
+
+- **Cheat code déclenché mais menu fermé sans valider :** les options restent aux valeurs par défaut (désactivées) — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen : mémorisation des toggles entre deux ouvertures du menu dans la même session.
+- **Partie créée avec avatars famille activés :** un joueur ayant déjà rejoint avec un avatar « famille » si l'option est coupée sur une **autre** partie : comportement par partie, pas rétroactif sur parties existantes.
+- **Pack de tests ajouté sur disque après déploiement :** classement test vs standard suit la liste § point ouvert 2 ; tant que non listé, comportement par défaut non tranché — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen.
+- **Sept clics sur le logo :** un compteur interrompu (navigation, délai trop long si fenêtre temporelle retenue) repart à zéro — choix incertain (Specs Writer, 24/12/2026), à confirmer par Minipen.
+- **Catalogue avatars vide pendant transition refonte :** interdit en production ; en dev, erreur `AVATAR_CATALOG_EMPTY` (§2.2) si aucun avatar publiable.
+- **Join avec clé d'avatar obsolète** (ancien `avatar_base_*` après refonte) : refus `AVATAR_INVALID` ou remplacement par défaut — choix incertain (Specs Writer, 23/12/2026), à confirmer par Minipen.
+
+**Points ouverts — À décider (Minipen) :**
+
+1. **Portée et persistance des options du menu secret :** uniquement pour la partie en cours de création, pour la session navigateur (`sessionStorage`), ou persistantes (`localStorage`) ?
+2. **Liste exacte des packs de tests** à masquer par défaut (quels fichiers de `games/` relèvent des packs de tests vs des packs standards).
+
+**Statut :** Spécifié (points ouverts en attente de validation Minipen) — non implémenté.
 
 ---
 
