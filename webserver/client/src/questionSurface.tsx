@@ -34,6 +34,10 @@ export function PlayFrame(props: {
   buzzer: ReactNode;
   /** * Names and ready marks, only while « Prêt ? » replaces the question. */
   roster?: ReactNode;
+  /** * Speed / everyone results, kept on screen through the pause and « Prêt ? ». */
+  results?: ReactNode;
+  /** * Temporary player hint, e.g. a missing QCM choice. */
+  hint?: ReactNode;
 }): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const questionRef = useRef<HTMLDivElement>(null);
@@ -158,15 +162,19 @@ export function PlayFrame(props: {
     >
       <header className="bz-play-header">{props.header}</header>
       <div className="bz-play-rest">
+        {props.hint ?? null}
         {ready ? (
           <section
             className={props.roster ? "bz-qna bz-ready-hold bz-ready-hold--roster" : "bz-qna bz-ready-hold"}
             aria-live="polite"
           >
+            {props.results ?? null}
             <p className="bz-ready-hold-kicker">{props.kicker}</p>
             <p className="bz-ready-hold-phrase">{tagline}</p>
             {props.roster ?? null}
           </section>
+        ) : props.results ? (
+          <section className="bz-qna">{props.results}</section>
         ) : (
           <section className="bz-qna">
             <div className="bz-qna-question" ref={questionRef}>

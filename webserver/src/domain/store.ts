@@ -20,6 +20,13 @@ import {
   progressiveGuessTotalFlatSteps,
 } from "../games/pack.js";
 import { resolveJoinAvatarKey, requireParsedAvatarKey } from "../avatars/catalog.js";
+import {
+  currentSpeedHandPlayerId,
+  fastestCorrectPlayerId,
+  lockedOutSet,
+  resolveQuizAnswerMode,
+  resolveSpeedBonusEnabled,
+} from "./quizAnswerMode.js";
 import { randomJoinCode, randomSecretHex } from "./codes.js";
 import { defaultBroadcastViewMode } from "./broadcastDisplay.js";
 import {
@@ -64,12 +71,18 @@ export interface CreatePartyOpts {
   allowTeamChange: boolean;
   /** * Initial next-question pause. Omitted values use the default (5 s). */
   nextQuestionCountdownSec?: number;
+  enableTestPacks?: boolean;
+  enableFamilyAvatars?: boolean;
 }
 
 /** * Optional QCM context for `buzz`; when `choicesLen >= 1`, `choiceIndex` must be in range. */
 export interface QuizBuzzChoiceOpts {
   choicesLen?: number;
   choiceIndex?: number;
+  quizMode?: "speed" | "everyone" | null;
+  speedBonusEnabled?: boolean;
+  correctIndex?: number;
+  points?: number;
 }
 
 export type PartyNotifyMeta =
@@ -345,6 +358,13 @@ export class PartyStore {
       quizPicksThisQuestion: new Map(),
       readyPhaseTagline: null,
       lastReadyPhaseTagline: null,
+      enableTestPacks: opts.enableTestPacks === true,
+      enableFamilyAvatars: opts.enableFamilyAvatars === true,
+      quizLockedOutPlayerIds: new Set(),
+      quizHandPlayerId: null,
+      quizValidationsThisQuestion: new Map(),
+      quizEveryoneScored: false,
+      quizSpeedWinnerId: null,
     };
     this.parties.set(party.id, party);
     this.indexByJoinCode.set(joinCode, party.id);
@@ -404,7 +424,9 @@ export class PartyStore {
     if (!joinRes.ok) {
       throw Object.assign(new Error(joinRes.code), { code: joinRes.code });
     }
-    const avatarKeyResolved = resolveJoinAvatarKey(displayName, avatarKeyRaw);
+    const avatarKeyResolved = resolveJoinAvatarKey(displayName, avatarKeyRaw, {
+      includeFamilyAvatars: canonical.enableFamilyAvatars === true,
+    });
     if (avatarKeyResolved === "") {
       throw Object.assign(new Error("AVATAR_CATALOG_EMPTY"), {
         code: "AVATAR_CATALOG_EMPTY",
@@ -522,7 +544,9 @@ export class PartyStore {
     }
 
     if (typeof body.avatarKey === "string") {
-      const nextKey = requireParsedAvatarKey(body.avatarKey);
+      const nextKey = requireParsedAvatarKey(body.avatarKey, {
+        includeFamilyAvatars: party.enableFamilyAvatars === true,
+      });
       if (nextKey !== player.avatarKey) {
         if (!party.allowRename)
           throw Object.assign(new Error("FORBIDDEN"), { code: "FORBIDDEN" });
@@ -601,14 +625,36 @@ export class PartyStore {
     if (!player)
       throw Object.assign(new Error("PLAYER_GONE"), { code: "PLAYER_GONE" });
     
+    const quizMode = quizChoice?.quizMode ?? resolveQuizAnswerMode(party);
+    if (quizMode === "everyone") {
+      const alreadyValidated = party.quizValidationsThisQuestion?.has(playerId) === true;
+      if (alreadyValidated) {
+        throw Object.assign(new Error("Réponse déjà validée pour cette question."), {
+          code: "QUIZ_ALREADY_VALIDATED",
+        });
+      }
+    }
+
+    if (quizMode === "speed" && lockedOutSet(party).has(playerId)) {
+      throw Object.assign(new Error("Tu ne peux plus buzzer sur cette question."), {
+        code: "QUIZ_LOCKED_OUT",
+      });
+    }
+
     const alreadyInQueue = party.buzzOrder.some((pid) => pid === playerId);
     const alreadyPending = party.pendingBuzzQueue.some((b) => b.playerId === playerId);
-    if (alreadyInQueue || alreadyPending) {
+    if (quizMode !== "everyone" && (alreadyInQueue || alreadyPending)) {
       return;
+    }
+    if (quizMode === "everyone" && (alreadyInQueue || alreadyPending)) {
+      throw Object.assign(new Error("Réponse déjà validée pour cette question."), {
+        code: "QUIZ_ALREADY_VALIDATED",
+      });
     }
 
     const len = quizChoice?.choicesLen;
-    if (typeof len === "number" && len >= 1) {
+    const choiceRequired = typeof len === "number" && len >= 1 && quizMode !== "speed";
+    if (choiceRequired) {
       const ix = quizChoice?.choiceIndex;
       if (
         typeof ix !== "number" ||
@@ -637,14 +683,22 @@ export class PartyStore {
       );
     }
 
-    const pickedIndex = quizChoice?.choiceIndex;
+    const pickedIndex = quizMode === "speed" ? undefined : quizChoice?.choiceIndex;
     if (typeof pickedIndex === "number") {
       if (!party.quizPicksThisQuestion) party.quizPicksThisQuestion = new Map();
       party.quizPicksThisQuestion.set(playerId, pickedIndex);
     }
+    if (quizMode === "everyone" && typeof pickedIndex === "number") {
+      if (!party.quizValidationsThisQuestion) party.quizValidationsThisQuestion = new Map();
+      party.quizValidationsThisQuestion.set(playerId, {
+        choiceIndex: pickedIndex,
+        estimatedAt,
+        arrivedAt,
+      });
+    }
 
     if (party.buzzGraceWindowMs === 0) {
-      const ix = quizChoice?.choiceIndex;
+      const ix = quizMode === "speed" ? undefined : quizChoice?.choiceIndex;
       if (typeof ix === "number" && typeof len === "number" && len >= 1) {
         party.buzzQuizGuess.set(playerId, ix);
       }
@@ -652,6 +706,9 @@ export class PartyStore {
         party.decidedBuzzWinnerId = playerId;
       }
       party.buzzOrder.push(playerId);
+      if (quizMode === "speed") {
+        party.quizHandPlayerId = currentSpeedHandPlayerId(party.buzzOrder, lockedOutSet(party));
+      }
       this.touch(party);
       this.broadcast(party);
       this.notify(party.id, party, { kind: "buzz_fx", playerId });
@@ -697,6 +754,9 @@ export class PartyStore {
       }
     }
     party.decidedBuzzWinnerId = ranked[0].playerId;
+    if (resolveQuizAnswerMode(party) === "speed") {
+      party.quizHandPlayerId = currentSpeedHandPlayerId(party.buzzOrder, lockedOutSet(party));
+    }
 
     if (ranked.length >= 2) {
       const gap = ranked[1].estimatedAt - ranked[0].estimatedAt;
@@ -858,6 +918,29 @@ export class PartyStore {
     this.broadcast(party);
   }
 
+  /** * Sets QCM mode and speed bonus on one manche. Non-quiz manches ignore the bonus. */
+  adminSetMancheQuizMode(
+    party: Party,
+    mancheId: string,
+    quizMode: "speed" | "everyone" | null,
+    speedBonusEnabled: boolean,
+  ): void {
+    const item = party.mancheScript.find((manche) => manche.id === mancheId);
+    if (item === undefined) {
+      throw Object.assign(new Error("NOT_FOUND"), { code: "NOT_FOUND" });
+    }
+    // INCERTAIN: FB Coding Agent, 24/12/2026, modification du mode QCM autorisée tant que la manche n'est pas la manche active en cours, à confirmer par Minipen
+    if (party.activeMancheId === mancheId && party.state === "round_active") {
+      throw Object.assign(new Error("Le mode QCM est figé pendant la manche."), {
+        code: "BAD_PHASE",
+      });
+    }
+    item.quizMode = quizMode;
+    item.speedBonusEnabled = quizMode === "everyone" && speedBonusEnabled === true;
+    this.touch(party);
+    this.broadcast(party);
+  }
+
   adminSetBuzzGraceWindow(party: Party, durationMs: number): void {
     if (durationMs < 0 || durationMs > 1000) {
       throw Object.assign(
@@ -896,12 +979,44 @@ export class PartyStore {
   }
 
   /**
+   * * Everyone mode: once every connected player has validated, score the question.
+   *   Advances only when `autoAdvanceQuizWhenAllBuzzed` is on.
+   */
+  maybeFinishEveryoneQuiz(party: Party, pack: QuizPack): void {
+    if (resolveQuizAnswerMode(party) !== "everyone") return;
+    if (party.state !== "round_active" || !party.buzzWindowOpen) return;
+    const totalBuzzed = party.buzzOrder.length + party.pendingBuzzQueue.length;
+    if (totalBuzzed >= party.players.size && party.players.size > 0 && party.pendingBuzzQueue.length > 0) {
+      this.finalizeBuzzDecision(party);
+    }
+    const nPlayers = party.players.size;
+    if (nPlayers === 0) return;
+    const validated = party.quizValidationsThisQuestion?.size ?? 0;
+    if (validated < nPlayers) return;
+    this.scoreEveryoneQuizIfNeeded(party, pack);
+    this.touch(party);
+    this.broadcast(party);
+    if (!party.autoAdvanceQuizWhenAllBuzzed) return;
+    try {
+      this.adminAdvanceCue(party, pack);
+    } catch {
+      /* ROUND_EXHAUSTED */
+    }
+  }
+
+  /**
    * * When `autoAdvanceQuizWhenAllBuzzed` is on and the current cue is a quiz (QCM), resolves every buzz with an
    *   automatic good/bad vs `correctIndex`, awards points, notifies verdict + toast, then advances the cue — if
    *   the manche has no next step, `adminAdvanceCue` errors are swallowed so scores still hold.
    */
   maybeAutoResolveQuizWhenEveryPlayerBuzzed(party: Party, pack: QuizPack | null): void {
-    if (!party.autoAdvanceQuizWhenAllBuzzed || pack === null) return;
+    if (pack === null) return;
+    if (resolveQuizAnswerMode(party) === "everyone") {
+      this.maybeFinishEveryoneQuiz(party, pack);
+      return;
+    }
+    if (resolveQuizAnswerMode(party) === "speed") return;
+    if (!party.autoAdvanceQuizWhenAllBuzzed) return;
     if (party.state !== "round_active" || !party.buzzWindowOpen) return;
     
     const totalBuzzed = party.buzzOrder.length + party.pendingBuzzQueue.length;
@@ -1118,10 +1233,18 @@ export class PartyStore {
         byPlayer.set(pending.playerId, pending.quizChoiceIndex);
       }
     }
+    for (const [playerId, stamp] of party.quizValidationsThisQuestion ?? []) {
+      byPlayer.set(playerId, stamp.choiceIndex);
+    }
     const picks = [...byPlayer.entries()].map(([playerId, choiceIndex]) => ({
       playerId,
       choiceIndex,
     }));
+    const quizMode = resolveQuizAnswerMode(party);
+    const fastestId = fastestCorrectPlayerId(
+      party.quizValidationsThisQuestion,
+      question.correctIndex,
+    );
     return {
       correctChoiceIndex: question.correctIndex,
       counts: buildQuizChoiceCounts(
@@ -1129,7 +1252,151 @@ export class PartyStore {
         picks.map((pick) => pick.choiceIndex),
       ),
       picks,
+      quizMode,
+      winnerPlayerId: party.quizSpeedWinnerId ?? null,
+      fastestCorrectPlayerId: fastestId,
+      correctAnswerLabel: question.choices[question.correctIndex] ?? "",
     };
+  }
+
+  /** * Clears per-question speed / everyone state when a new cue starts. */
+  private resetQuizModeQuestionState(party: Party): void {
+    party.quizLockedOutPlayerIds = new Set();
+    party.quizHandPlayerId = null;
+    party.quizValidationsThisQuestion = new Map();
+    party.quizEveryoneScored = false;
+    party.quizSpeedWinnerId = null;
+  }
+
+  /**
+   * * Speed mode: the player with the hand submits a choice.
+   *   Wrong answers lock that player out and pass the hand; a correct answer scores and closes the buzzer.
+   */
+  submitQuizAnswer(
+    party: Party,
+    playerId: string,
+    choiceIndex: number,
+    pack: QuizPack,
+  ): void {
+    if (party.liveRoundPausedAt != null) {
+      throw Object.assign(new Error("La manche est en pause."), { code: "BAD_PHASE" });
+    }
+    if (!(party.state === "round_active" && party.buzzWindowOpen)) {
+      throw Object.assign(new Error("NO_BUZZ"), { code: "NO_BUZZ" });
+    }
+    if (resolveQuizAnswerMode(party) !== "speed") {
+      throw Object.assign(new Error("BAD_PHASE"), { code: "BAD_PHASE" });
+    }
+    const player = party.players.get(playerId);
+    if (!player) {
+      throw Object.assign(new Error("PLAYER_GONE"), { code: "PLAYER_GONE" });
+    }
+    if (lockedOutSet(party).has(playerId)) {
+      throw Object.assign(new Error("Tu ne peux plus répondre à cette question."), {
+        code: "QUIZ_LOCKED_OUT",
+      });
+    }
+    const hand = currentSpeedHandPlayerId(party.buzzOrder, lockedOutSet(party));
+    party.quizHandPlayerId = hand;
+    if (hand !== playerId) {
+      throw Object.assign(new Error("Tu n'as pas la main."), { code: "QUIZ_NO_HAND" });
+    }
+    const ri = party.currentRoundIndex;
+    const qi = party.currentQuestionIndex;
+    if (ri === null || qi === null || ri < 0 || qi < 0 || ri >= pack.rounds.length) {
+      throw Object.assign(new Error("BAD_QUESTION"), { code: "BAD_QUESTION" });
+    }
+    const round = pack.rounds[ri];
+    if (round === undefined || !isQuizRound(round)) {
+      throw Object.assign(new Error("BAD_ROUND"), { code: "BAD_ROUND" });
+    }
+    const question = round.questions[qi];
+    if (question === undefined) {
+      throw Object.assign(new Error("BAD_QUESTION"), { code: "BAD_QUESTION" });
+    }
+    if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= question.choices.length) {
+      throw Object.assign(new Error("Choix de réponse requis pour buzzer sur ce QCM."), {
+        code: "QUIZ_CHOICE_REQUIRED",
+      });
+    }
+    if (!party.quizPicksThisQuestion) party.quizPicksThisQuestion = new Map();
+    party.quizPicksThisQuestion.set(playerId, choiceIndex);
+    party.buzzQuizGuess.set(playerId, choiceIndex);
+
+    const extras: PartyNotifyMeta[] = [];
+    if (choiceIndex === question.correctIndex) {
+      player.score = Math.max(0, player.score + question.points);
+      this.notePointAward(party, playerId, question.points);
+      party.quizSpeedWinnerId = playerId;
+      party.decidedBuzzWinnerId = playerId;
+      extras.push({ kind: "buzz_verdict", playerId, verdict: "good" });
+      extras.push({ kind: "quiz_auto_toast", playerId, correct: true });
+      party.buzzWindowOpen = false;
+      party.buzzWindowOpenedAt = null;
+      this.touch(party);
+      this.notify(party.id, party, extras);
+      this.broadcast(party);
+      // INCERTAIN: FB Coding Agent, 24/12/2026, enchaînement auto après bonne réponse Rapidité si « passer seul » / autonome, à confirmer par Minipen
+      if (party.autoAdvanceQuizWhenAllBuzzed) {
+        try {
+          this.adminAdvanceCue(party, pack);
+        } catch {
+          /* ROUND_EXHAUSTED */
+        }
+      }
+      return;
+    }
+
+    // INCERTAIN: FB Coding Agent, 24/12/2026, mauvaise réponse Rapidité = 0 point (pénalité pack non appliquée), à confirmer par Minipen
+    if (!party.quizLockedOutPlayerIds) party.quizLockedOutPlayerIds = new Set();
+    party.quizLockedOutPlayerIds.add(playerId);
+    extras.push({ kind: "buzz_verdict", playerId, verdict: "bad" });
+    extras.push({ kind: "quiz_auto_toast", playerId, correct: false });
+    const nextHand = currentSpeedHandPlayerId(party.buzzOrder, party.quizLockedOutPlayerIds);
+    party.quizHandPlayerId = nextHand;
+    if (nextHand === null) {
+      // INCERTAIN: FB Coding Agent, 24/12/2026, file vide après mauvaise réponse Rapidité : le buzzer reste ouvert pour les joueurs encore éligibles, à confirmer par Minipen
+      party.decidedBuzzWinnerId = null;
+    } else {
+      party.decidedBuzzWinnerId = nextHand;
+    }
+    this.touch(party);
+    this.notify(party.id, party, extras);
+    this.broadcast(party);
+  }
+
+  /** * Everyone mode: award pack points, plus the optional +1 speed bonus. */
+  scoreEveryoneQuizIfNeeded(party: Party, pack: QuizPack): void {
+    if (resolveQuizAnswerMode(party) !== "everyone") return;
+    if (party.quizEveryoneScored === true) return;
+    const ri = party.currentRoundIndex;
+    const qi = party.currentQuestionIndex;
+    if (ri === null || qi === null || ri < 0 || qi < 0 || ri >= pack.rounds.length) return;
+    const round = pack.rounds[ri];
+    if (round === undefined || !isQuizRound(round)) return;
+    const question = round.questions[qi];
+    if (question === undefined) return;
+    const validations = party.quizValidationsThisQuestion ?? new Map();
+    if (validations.size === 0) {
+      party.quizEveryoneScored = true;
+      return;
+    }
+    for (const [pid, stamp] of validations) {
+      if (stamp.choiceIndex !== question.correctIndex) continue;
+      const pl = party.players.get(pid);
+      if (pl) pl.score = Math.max(0, pl.score + question.points);
+      if (party.pendingPointAward === null) this.notePointAward(party, pid, question.points);
+    }
+    if (resolveSpeedBonusEnabled(party)) {
+      const fastest = fastestCorrectPlayerId(validations, question.correctIndex);
+      if (fastest !== null) {
+        const pl = party.players.get(fastest);
+        if (pl) pl.score = Math.max(0, pl.score + 1);
+        this.notePointAward(party, fastest, (question.points ?? 0) + 1);
+      }
+    }
+    party.quizEveryoneScored = true;
+    this.touch(party);
   }
 
   /** * Moves to the next cue, starts the pause, then the per-question leader so one snapshot carries both. */
@@ -1149,6 +1416,7 @@ export class PartyStore {
       party.quizResult = null;
     }
     party.quizPicksThisQuestion = new Map();
+    this.resetQuizModeQuestionState(party);
     party.questionRevealed = false;
     party.currentQuestionIndex = nextIndex;
     if (bumpReplay) party.videoReplaySerial += 1;
@@ -1254,11 +1522,15 @@ export class PartyStore {
     party: Party,
     draft: Omit<MancheCatalogItem, "id" | "launchMode" | "broadcastViewMode"> & {
       broadcastViewMode?: BroadcastViewMode | null;
+      quizMode?: "speed" | "everyone" | null;
+      speedBonusEnabled?: boolean;
     },
   ): void {
     const item: MancheCatalogItem = {
       ...draft,
       broadcastViewMode: draft.broadcastViewMode ?? null,
+      quizMode: draft.quizMode === "speed" || draft.quizMode === "everyone" ? draft.quizMode : null,
+      speedBonusEnabled: draft.speedBonusEnabled === true,
       id: nanoid(12),
       launchMode: null,
     };
@@ -1422,6 +1694,7 @@ export class PartyStore {
     party.questionRevealed = false;
     party.mancheResultOpen = false;
     party.quizPicksThisQuestion = new Map();
+    this.resetQuizModeQuestionState(party);
     this.lockCountdownSettingsForQuestion(party);
     const pk = quizPackFromLoadedId(packs, party.loadedPackId);
     this.reopenBuzzAccordingToCueAdvancePolicy(party, pk, { gap: false });
@@ -1555,6 +1828,7 @@ export class PartyStore {
     if (!isQuizRound(round)) {
       throw Object.assign(new Error("BAD_ROUND"), { code: "BAD_ROUND" });
     }
+    this.scoreEveryoneQuizIfNeeded(party, pack);
     const qi = party.currentQuestionIndex;
     if (qi === null || qi < 0) {
       throw Object.assign(new Error("BAD_QUESTION"), { code: "BAD_QUESTION" });

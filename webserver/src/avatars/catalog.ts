@@ -7,6 +7,20 @@ import { withBasePath } from "../basePath.js";
 /** * Image files served under `/avatars/…` relative to the avatars root directory. */
 const IMAGE_EXTENSIONS = new Set([".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"]);
 
+/** * Folder kept out of the default player catalogue (secret menu « Activer les avatars de la famille »). */
+export const FAMILY_AVATAR_FOLDER = "Cousinades_2026";
+
+/** * True when `key` lives under `avatars/Cousinades_2026/`. */
+export function isFamilyAvatarKey(key: string): boolean {
+  const norm = key.replace(/\\/gu, "/").trim().toLowerCase();
+  return norm.startsWith(`${FAMILY_AVATAR_FOLDER.toLowerCase()}/`);
+}
+
+export interface AvatarCatalogFilter {
+  /** * When false or omitted, family photos are excluded. */
+  includeFamilyAvatars?: boolean;
+}
+
 export interface AvatarCatalogEntry {
   /** * Relative path under the avatars root (e.g. `base/avatar_1.png`), used as `avatarKey`. */
   key: string;
@@ -135,10 +149,13 @@ export function avatarStemMatchForm(raw: string): string {
  * file stem loosely matches `displayName` (case / spaces / separators ignored). Prefers keys under `base/` then
  * `Cousinades_2026/` when multiple files share the same stem.
  */
-export function inferAvatarKeyFromDisplayName(displayNameRaw: string): string | null {
+export function inferAvatarKeyFromDisplayName(
+  displayNameRaw: string,
+  filter?: AvatarCatalogFilter,
+): string | null {
   const slug = avatarStemMatchForm(displayNameRaw);
   if (slug === "") return null;
-  const { entries } = loadCatalog();
+  const entries = getAvatarCatalog(filter);
   const hits: AvatarCatalogEntry[] = [];
   for (const entry of entries) {
     const base = path.basename(entry.key.replace(/\\/gu, "/"));
@@ -155,11 +172,15 @@ export function inferAvatarKeyFromDisplayName(displayNameRaw: string): string | 
 }
 
 /** * Parses an explicit catalogue key ; otherwise derives from pseudo ; lastly default. */
-export function resolveJoinAvatarKey(displayName: string, avatarKeyRaw: unknown | undefined): string {
-  const d = getDefaultAvatarKey();
+export function resolveJoinAvatarKey(
+  displayName: string,
+  avatarKeyRaw: unknown | undefined,
+  filter?: AvatarCatalogFilter,
+): string {
+  const d = getDefaultAvatarKey(filter);
   if (d === "") return "";
-  let k = tryParseAvatarKey(avatarKeyRaw);
-  if (k === null) k = inferAvatarKeyFromDisplayName(displayName.trim());
+  let k = tryParseAvatarKey(avatarKeyRaw, filter);
+  if (k === null) k = inferAvatarKeyFromDisplayName(displayName.trim(), filter);
   return k ?? d;
 }
 
@@ -188,14 +209,17 @@ function loadCatalog(): CatalogCache {
   return cache;
 }
 
-/** * Fresh list from disk (memoized per process). */
-export function getAvatarCatalog(): ReadonlyArray<AvatarCatalogEntry> {
-  return loadCatalog().entries;
+/** * Fresh list from disk (memoized per process). Family photos stay out unless requested. */
+export function getAvatarCatalog(filter?: AvatarCatalogFilter): ReadonlyArray<AvatarCatalogEntry> {
+  const entries = loadCatalog().entries;
+  if (filter?.includeFamilyAvatars === true) return entries;
+  // INCERTAIN: FB Coding Agent, 24/12/2026, exclusion des avatars famille par filtre API plutôt que par scan disque, à confirmer par Minipen
+  return entries.filter((entry) => !isFamilyAvatarKey(entry.key));
 }
 
 /** * First item after sort; empty string if no assets. */
-export function getDefaultAvatarKey(): string {
-  const c = getAvatarCatalog();
+export function getDefaultAvatarKey(filter?: AvatarCatalogFilter): string {
+  const c = getAvatarCatalog(filter);
   return c.length === 0 ? "" : c[0]!.key;
 }
 
@@ -218,13 +242,17 @@ function isSafeRelativeAvatarKey(norm: string): boolean {
 }
 
 /** * Returns a verified key from user input or `null`. */
-export function tryParseAvatarKey(raw: unknown): string | null {
+export function tryParseAvatarKey(raw: unknown, filter?: AvatarCatalogFilter): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   const norm = trimmed.replace(/\\/gu, "/");
   if (!isSafeRelativeAvatarKey(norm)) return null;
 
-  const { entries, lowerToCanonicalKey } = loadCatalog();
+  const entries = getAvatarCatalog(filter);
+  const lowerToCanonicalKey = new Map<string, string>();
+  for (const entry of entries) {
+    lowerToCanonicalKey.set(entry.key.toLowerCase(), entry.key);
+  }
   if (entries.length === 0) return null;
 
   const lowerFull = norm.toLowerCase();
@@ -248,15 +276,15 @@ export function tryParseAvatarKey(raw: unknown): string | null {
 }
 
 /** * Join-time default — never rejects when the catalog is non-empty. */
-export function parseAvatarKeyOrDefault(raw: unknown): string {
-  const d = getDefaultAvatarKey();
+export function parseAvatarKeyOrDefault(raw: unknown, filter?: AvatarCatalogFilter): string {
+  const d = getDefaultAvatarKey(filter);
   if (d === "") return "";
-  return tryParseAvatarKey(raw) ?? d;
+  return tryParseAvatarKey(raw, filter) ?? d;
 }
 
 /** * PATCH self — rejects unknown ids. */
-export function requireParsedAvatarKey(raw: unknown): string {
-  const v = tryParseAvatarKey(raw);
+export function requireParsedAvatarKey(raw: unknown, filter?: AvatarCatalogFilter): string {
+  const v = tryParseAvatarKey(raw, filter);
   if (v === null) {
     throw Object.assign(new Error("BAD_AVATAR"), { code: "BAD_AVATAR" });
   }

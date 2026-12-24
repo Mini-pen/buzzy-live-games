@@ -35,6 +35,16 @@ export interface MancheCatalogItem {
    *   While the manche is active, a non-null value wins over the global setting.
    */
   broadcastViewMode: BroadcastViewMode | null;
+  /**
+   * * QCM answer mode for this manche. Absent keeps the historical pick-then-buzz flow.
+   *   INCERTAIN: FB Coding Agent, 24/12/2026, champ `quizMode` sur chaque entrée du mancheScript, à confirmer par Minipen
+   */
+  quizMode?: "speed" | "everyone" | null;
+  /**
+   * * Everyone-mode speed bonus (+1). Ignored unless `quizMode === "everyone"`.
+   *   INCERTAIN: FB Coding Agent, 24/12/2026, bonus de rapidité configuré par manche avec le mode, défaut false, à confirmer par Minipen
+   */
+  speedBonusEnabled?: boolean;
 }
 
 /** * Automatic play mode state. */
@@ -256,6 +266,10 @@ export interface Party {
     correctChoiceIndex: number;
     counts: number[];
     picks: Array<{ playerId: string; choiceIndex: number }>;
+    quizMode?: "speed" | "everyone" | null;
+    winnerPlayerId?: string | null;
+    fastestCorrectPlayerId?: string | null;
+    correctAnswerLabel?: string;
   } | null;
   /** * Picks kept until the next cue, including after the buzz queue is cleared. */
   quizPicksThisQuestion?: Map<string, number>;
@@ -263,6 +277,25 @@ export interface Party {
   readyPhaseTagline?: string | null;
   /** * Previous tagline, so the next ready phase does not repeat it. */
   lastReadyPhaseTagline?: string | null;
+  /**
+   * * Secret-menu flags chosen before this party was created. Other parties are unaffected.
+   *   INCERTAIN: FB Coding Agent, 24/12/2026, flags `enableTestPacks` / `enableFamilyAvatars` portés par la partie, à confirmer par Minipen
+   */
+  enableTestPacks?: boolean;
+  enableFamilyAvatars?: boolean;
+  /** * Speed mode: players who already answered wrong on the current question. */
+  quizLockedOutPlayerIds?: Set<string>;
+  /** * Speed mode: player who currently holds the hand, or null. */
+  quizHandPlayerId?: string | null;
+  /** * Everyone mode: locked validations for the current question. */
+  quizValidationsThisQuestion?: Map<
+    string,
+    { choiceIndex: number; estimatedAt: number; arrivedAt: number }
+  >;
+  /** * Everyone mode: scores already applied for the current question. */
+  quizEveryoneScored?: boolean;
+  /** * Speed mode: player who answered correctly, if any. */
+  quizSpeedWinnerId?: string | null;
 }
 
 /** * Buzzer-visible quiz surface (`kind: quiz`). */
@@ -525,6 +558,33 @@ export interface PartyPublicSnapshot {
   manchePodium?: ManchePodium;
   /** * Server time when the live round is frozen. Null when countdowns run. */
   liveRoundPausedAt?: number | null;
+  /** * Secret-menu: family avatars allowed for this party. */
+  enableFamilyAvatars?: boolean;
+  /** * Secret-menu: test packs allowed for this party. Host snapshot only is enough; published to all. */
+  enableTestPacks?: boolean;
+  /** * Active QCM mode, or null for the historical flow. */
+  quizAnswerMode?: "speed" | "everyone" | null;
+  speedBonusEnabled?: boolean;
+  quizHandPlayerId?: string | null;
+  quizLockedOutPlayerIds?: string[];
+  quizValidatedPlayerIds?: string[];
+  /**
+   * * Inter-question QCM results for speed / everyone modes.
+   *   Kept during the pause and, for those modes, during « Prêt ? ».
+   */
+  quizIntermission?: {
+    mode: "speed" | "everyone";
+    winnerName: string | null;
+    correctAnswerLabel: string;
+    fastestCorrectName: string | null;
+    bars: Array<{
+      choiceIndex: number;
+      label: string;
+      votes: number;
+      percent: number;
+      correct: boolean;
+    }>;
+  } | null;
 }
 
 /** * One scored player, shown on the point modal during the next-question pause. */

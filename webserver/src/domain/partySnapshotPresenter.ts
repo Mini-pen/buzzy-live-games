@@ -18,6 +18,7 @@ import {
   readyPhaseHidesQuestion,
   shouldWithholdNextQuestion,
 } from "./questionReveal.js";
+import { resolveQuizAnswerMode, resolveSpeedBonusEnabled } from "./quizAnswerMode.js";
 import type {
   Party,
   PartyGameBoardAudioBlind,
@@ -402,6 +403,8 @@ export function partySnapshotWithGame(
 
   const gapMs = visibleBuzzGapMs(party.highlightBuzzWinner, party.lastBuzzGapMs);
   const broadcastGap = gapMs !== null ? { buzzTimeGapMs: gapMs } : {};
+  const quizAnswerMode = resolveQuizAnswerMode(party);
+  const quizIntermission = deriveQuizIntermission(party, pack);
 
   return {
     ...base,
@@ -410,7 +413,65 @@ export function partySnapshotWithGame(
     ...hostExtraFields,
     ...broadcastGap,
     gameBoard,
+    enableFamilyAvatars: party.enableFamilyAvatars === true,
+    enableTestPacks: party.enableTestPacks === true,
+    quizAnswerMode,
+    speedBonusEnabled: resolveSpeedBonusEnabled(party),
+    quizHandPlayerId: party.quizHandPlayerId ?? null,
+    quizLockedOutPlayerIds: [...(party.quizLockedOutPlayerIds ?? [])],
+    quizValidatedPlayerIds: [...(party.quizValidationsThisQuestion?.keys() ?? [])],
+    quizIntermission,
     ...(manchePodium !== undefined ? { manchePodium } : {}),
     ...(buzzQuizQueueDetail !== undefined ? { buzzQuizQueueDetail } : {}),
+  };
+}
+
+/**
+ * * Speed / everyone results while the previous quiz is held.
+ *   During « Prêt ? », `gameBoard` stays `ready_hold` (historical tests); this field still carries the results
+ *   so the UI can keep the victory screen. Legacy manches (no `quizMode`) omit it.
+ */
+function deriveQuizIntermission(
+  party: Party,
+  pack: QuizPack | null,
+): PartyPublicSnapshot["quizIntermission"] {
+  const mode = resolveQuizAnswerMode(party);
+  if (mode !== "speed" && mode !== "everyone") return null;
+  if (party.buzzWindowOpen) return null;
+  const result = party.quizResult ?? null;
+  const held = party.questionHold ?? null;
+  if (result === null || held === null || pack === null) return null;
+  const showingHold =
+    shouldWithholdNextQuestion(party) ||
+    readyPhaseHidesQuestion(party) ||
+    party.nextQuestionCountdownStartedAt !== null;
+  if (!showingHold) return null;
+  const round = pack.rounds[held.roundIndex];
+  if (round === undefined || !isQuizRound(round)) return null;
+  const question = round.questions[held.questionIndex];
+  if (question === undefined) return null;
+  const totalVotes = result.counts.reduce((sum, count) => sum + (count > 0 ? count : 0), 0);
+  const winnerId = result.winnerPlayerId ?? null;
+  const fastestId = result.fastestCorrectPlayerId ?? null;
+  const nameOf = (playerId: string | null): string | null => {
+    if (playerId === null) return null;
+    return party.players.get(playerId)?.displayName ?? null;
+  };
+  return {
+    mode,
+    winnerName: nameOf(winnerId),
+    correctAnswerLabel: result.correctAnswerLabel ?? question.choices[question.correctIndex] ?? "",
+    fastestCorrectName: nameOf(fastestId),
+    bars: question.choices.map((label, choiceIndex) => {
+      const votes = result.counts[choiceIndex] ?? 0;
+      const percent = totalVotes === 0 ? 0 : Math.round((votes / totalVotes) * 100);
+      return {
+        choiceIndex,
+        label,
+        votes,
+        percent,
+        correct: choiceIndex === question.correctIndex,
+      };
+    }),
   };
 }
