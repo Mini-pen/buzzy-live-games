@@ -41,6 +41,8 @@ import {
   getAvatarCatalog,
   getDefaultAvatarKey,
 } from "../avatars/catalog.js";
+import { isTestPackBasename } from "../games/testPacks.js";
+import { resolveQuizAnswerMode } from "../domain/quizAnswerMode.js";
 import { youtubeWatchUrlToEmbedUrl } from "../domain/youtubeEmbed.js";
 import {
   assertDirectVideoUrlForPartyManche,
@@ -71,6 +73,8 @@ const createPartySchema = z
       .min(NEXT_QUESTION_COUNTDOWN_MIN_SEC)
       .max(NEXT_QUESTION_COUNTDOWN_MAX_SEC)
       .optional(),
+    enableTestPacks: z.boolean().optional(),
+    enableFamilyAvatars: z.boolean().optional(),
   })
   .superRefine((d, ctx) => {
     if (!d.playersUnlimited && d.maxPlayers === undefined) {
@@ -216,6 +220,18 @@ const addManchePackBody = z.object({
   kind: z.literal("pack_quiz"),
   title: z.string().min(1).max(160),
   packBasename: z.string().min(1).max(180),
+  quizMode: z.enum(["speed", "everyone"]).nullable().optional(),
+  speedBonusEnabled: z.boolean().optional(),
+});
+
+const mancheQuizModeSchema = z.object({
+  id: z.string().min(1).max(40),
+  quizMode: z.enum(["speed", "everyone"]).nullable(),
+  speedBonusEnabled: z.boolean().optional(),
+});
+
+const quizAnswerBodySchema = z.object({
+  choiceIndex: z.number().int().min(0).max(255),
 });
 
 const addMancheYoutubeBody = z.object({
@@ -284,9 +300,14 @@ function quizBuzzOptsForRequest(
   if (!isQuizRound(round)) return undefined;
   const question = round.questions[qi];
   if (!question || question.choices.length < 1) return undefined;
+  const item = party.mancheScript.find((manche) => manche.id === party.activeMancheId);
   return {
     choicesLen: question.choices.length,
     choiceIndex: quizChoiceIndex,
+    quizMode: resolveQuizAnswerMode(party),
+    speedBonusEnabled: item?.speedBonusEnabled === true,
+    correctIndex: question.correctIndex,
+    points: question.points,
   };
 }
 
@@ -342,15 +363,23 @@ export async function registerPartyRoutes(
     ts: Date.now(),
   }));
 
-  app.get("/api/packs", async () => {
-    const diskPacks = [...packs.entries()].map(([basename, p]) => ({
-      basename,
-      id: p.id,
-      title: p.title,
-      version: p.version,
-      roundCount: p.rounds.length,
-      source: "disk" as const,
-    }));
+  app.get("/api/packs", async (req) => {
+    const query = req.query as { enableTestPacks?: string; partyId?: string };
+    let allowTestPacks = query.enableTestPacks === "1" || query.enableTestPacks === "true";
+    if (typeof query.partyId === "string" && query.partyId.trim() !== "") {
+      const party = store.get(query.partyId.trim().toLowerCase());
+      if (party?.enableTestPacks === true) allowTestPacks = true;
+    }
+    const diskPacks = [...packs.entries()]
+      .filter(([basename]) => allowTestPacks || !isTestPackBasename(basename))
+      .map(([basename, p]) => ({
+        basename,
+        id: p.id,
+        title: p.title,
+        version: p.version,
+        roundCount: p.rounds.length,
+        source: "disk" as const,
+      }));
 
     const imported = [...importedPacks.getAll().entries()].map(([id, p]) => ({
       basename: id,
@@ -368,14 +397,26 @@ export async function registerPartyRoutes(
     videos: await listHostedGameVideos(config.gamesDir),
   }));
 
-  app.get("/api/avatars", async () => ({
-    defaultKey: getDefaultAvatarKey(),
-    avatars: getAvatarCatalog().map((entry) => ({
-      key: entry.key,
-      label: entry.label,
-      url: avatarPublicRelativePath(entry.key),
-    })),
-  }));
+  app.get("/api/avatars", async (req) => {
+    const query = req.query as { partyId?: string; joinCode?: string };
+    let includeFamilyAvatars = false;
+    if (typeof query.partyId === "string" && query.partyId.trim() !== "") {
+      const party = store.get(query.partyId.trim().toLowerCase());
+      includeFamilyAvatars = party?.enableFamilyAvatars === true;
+    } else if (typeof query.joinCode === "string" && query.joinCode.trim() !== "") {
+      const party = store.getByJoinCode(query.joinCode.trim());
+      includeFamilyAvatars = party?.enableFamilyAvatars === true;
+    }
+    const filter = { includeFamilyAvatars };
+    return {
+      defaultKey: getDefaultAvatarKey(filter),
+      avatars: getAvatarCatalog(filter).map((entry) => ({
+        key: entry.key,
+        label: entry.label,
+        url: avatarPublicRelativePath(entry.key),
+      })),
+    };
+  });
 
   app.get("/api/sounds", async () => {
     const selectable = buzzCatalog.sounds.filter((s) => isBuzzerClipForPlayerChoice(s));
@@ -427,6 +468,8 @@ export async function registerPartyRoutes(
         allowRename: body.allowRename,
         allowTeamChange: body.allowTeamChange,
         nextQuestionCountdownSec: body.nextQuestionCountdownSec,
+        enableTestPacks: body.enableTestPacks === true,
+        enableFamilyAvatars: body.enableFamilyAvatars === true,
       });
 
       const joinRelative = `/join?code=${encodeURIComponent(party.joinCode)}`;
@@ -607,6 +650,39 @@ export async function registerPartyRoutes(
           buzzToneUrl,
           ...(quizPickFeedback !== undefined ? { quizPickFeedback } : {}),
         };
+      } catch (err) {
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  app.post<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/me/quiz-answer",
+    {
+      preHandler: [gatePlayerJwt],
+    },
+    async (req, reply) => {
+      try {
+        const principal = req.user instanceof Object ? req.user : null;
+        const u = principal as { pid?: string; sub?: string };
+        const partyId = u.pid;
+        const playerId = u.sub;
+        if (typeof partyId !== "string" || typeof playerId !== "string") {
+          return reply.status(401).send({ error: "UNAUTHORIZED" });
+        }
+        if (partyId !== req.params.partyId)
+          return reply.status(403).send({ error: "FORBIDDEN" });
+        const parsedBody = quizAnswerBodySchema.safeParse(req.body ?? {});
+        if (!parsedBody.success) {
+          return reply.status(400).send({ error: "VALIDATION", issues: parsedBody.error.issues });
+        }
+        const party = requireParty(store, partyId);
+        const pack = quizPackFromLoadedId(allPacks(), party.loadedPackId);
+        if (pack === null) {
+          throw Object.assign(new Error("PACK_NOT_FOUND"), { code: "PACK_NOT_FOUND" });
+        }
+        store.submitQuizAnswer(party, playerId, parsedBody.data.choiceIndex, pack);
+        return { snapshot: snapPlayer(party) };
       } catch (err) {
         return replyDomain(reply, err);
       }
@@ -1051,6 +1127,31 @@ export async function registerPartyRoutes(
   );
 
   app.post<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/host/manche/quiz-mode",
+    async (req, reply) => {
+      try {
+        const body = mancheQuizModeSchema.parse(req.body ?? {});
+        const party = requireParty(store, req.params.partyId);
+        const token = readBearer(req.headers.authorization);
+        if (!store.verifyAdminToken(party, token))
+          return reply.status(401).send({ error: "UNAUTHORIZED" });
+        store.adminSetMancheQuizMode(
+          party,
+          body.id,
+          body.quizMode,
+          body.speedBonusEnabled === true,
+        );
+        return snapHost(party);
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return reply.status(400).send({ error: "VALIDATION", issues: err.issues });
+        }
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  app.post<{ Params: { partyId: string } }>(
     "/api/parties/:partyId/host/manche/broadcast-view",
     async (req, reply) => {
       try {
@@ -1214,6 +1315,11 @@ export async function registerPartyRoutes(
               code: "PACK_NOT_FOUND",
             });
           }
+          if (isTestPackBasename(basename) && party.enableTestPacks !== true) {
+            throw Object.assign(new Error("PACK_NOT_FOUND"), {
+              code: "PACK_NOT_FOUND",
+            });
+          }
           store.hostAppendManche(party, {
             kind: "pack_quiz",
             title: body.title.trim(),
@@ -1225,6 +1331,8 @@ export async function registerPartyRoutes(
             savedQuestionIndex: 0,
             transitionKind: null,
             transitionDurationMs: null,
+            quizMode: body.quizMode ?? null,
+            speedBonusEnabled: body.speedBonusEnabled === true,
           });
         } else if (body.kind === "youtube") {
           const embed = youtubeWatchUrlToEmbedUrl(body.url);

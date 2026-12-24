@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { io, type Socket } from "socket.io-client";
 import { BASE_PATH, SOCKET_PATH, withBase } from "./paths";
@@ -196,6 +196,8 @@ interface MancheCatalogItemView {
   transitionDurationMs: number | null;
   launchMode: "normal" | "autonomous" | null;
   broadcastViewMode?: BroadcastViewMode | null;
+  quizMode?: "speed" | "everyone" | null;
+  speedBonusEnabled?: boolean;
 }
 
 interface PartySnapshot {
@@ -276,6 +278,48 @@ interface PartySnapshot {
   decidedBuzzWinnerId?: string | null;
   /** * Buzzes parked in the grace window, before they enter `buzzOrder`. */
   pendingBuzzPlayerIds?: string[];
+  enableFamilyAvatars?: boolean;
+  enableTestPacks?: boolean;
+  quizAnswerMode?: "speed" | "everyone" | null;
+  speedBonusEnabled?: boolean;
+  quizHandPlayerId?: string | null;
+  quizLockedOutPlayerIds?: string[];
+  quizValidatedPlayerIds?: string[];
+  quizIntermission?: {
+    mode: "speed" | "everyone";
+    winnerName: string | null;
+    correctAnswerLabel: string;
+    fastestCorrectName: string | null;
+    bars: Array<{
+      choiceIndex: number;
+      label: string;
+      votes: number;
+      percent: number;
+      correct: boolean;
+    }>;
+  } | null;
+}
+
+const SECRET_TEST_PACKS_KEY = "buzzy:secretEnableTestPacks";
+const SECRET_FAMILY_AVATARS_KEY = "buzzy:secretEnableFamilyAvatars";
+/** * INCERTAIN: FB Coding Agent, 24/12/2026, fenêtre de 3 s pour les 7 clics sur le logo, à confirmer par Minipen */
+const SECRET_LOGO_CLICK_WINDOW_MS = 3000;
+const SECRET_LOGO_CLICK_COUNT = 7;
+
+function readSecretFlag(key: string): boolean {
+  try {
+    return sessionStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSecretFlag(key: string, on: boolean): void {
+  try {
+    sessionStorage.setItem(key, on ? "1" : "0");
+  } catch {
+    /* sessionStorage may be unavailable */
+  }
 }
 
 /** * Catalogue GET `/api/sounds` — player buzzer picker (fichiers `buzzers/` seulement). */
@@ -1160,19 +1204,139 @@ function BuzzSoundPickerBlock(props: {
   );
 }
 
+function QuizIntermissionPanel(props: {
+  intermission: NonNullable<PartySnapshot["quizIntermission"]>;
+}): JSX.Element {
+  const data = props.intermission;
+  if (data.mode === "speed") {
+    return (
+      <section className="bz-quiz-intermission bz-quiz-intermission--speed">
+        {data.winnerName !== null ? (
+          <>
+            <p className="bz-quiz-intermission-winner">{data.winnerName}</p>
+            <p className="bz-quiz-intermission-answer">{data.correctAnswerLabel}</p>
+          </>
+        ) : (
+          <>
+            {/* INCERTAIN: FB Coding Agent, 24/12/2026, aucun gagnant en Rapidité : « Personne n'a trouvé » puis la bonne réponse, à confirmer par Minipen */}
+            <p className="bz-quiz-intermission-winner">Personne n&apos;a trouvé</p>
+            <p className="bz-quiz-intermission-answer">{data.correctAnswerLabel}</p>
+          </>
+        )}
+      </section>
+    );
+  }
+  return (
+    <section className="bz-quiz-intermission bz-quiz-intermission--everyone">
+      <div className="bz-quiz-bars">
+        {data.bars.map((bar) => (
+          <div key={bar.choiceIndex} className="bz-quiz-bar-col">
+            {bar.correct && data.fastestCorrectName !== null ? (
+              <p className="bz-quiz-bar-fastest">{data.fastestCorrectName}</p>
+            ) : (
+              <p className="bz-quiz-bar-fastest bz-quiz-bar-fastest--empty">&nbsp;</p>
+            )}
+            <div className="bz-quiz-bar-track">
+              <div
+                className={bar.correct ? "bz-quiz-bar bz-quiz-bar--correct" : "bz-quiz-bar bz-quiz-bar--other"}
+                style={{ height: `${Math.max(bar.percent, bar.votes > 0 ? 8 : 4)}%` }}
+              />
+            </div>
+            <p className="bz-quiz-bar-label">
+              {String.fromCharCode(65 + bar.choiceIndex)}. {bar.label}
+            </p>
+            <p className="bz-quiz-bar-stats">
+              {bar.percent}% · {bar.votes} {bar.votes <= 1 ? "vote" : "votes"}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SecretMenuModal(props: {
+  open: boolean;
+  enableTestPacks: boolean;
+  enableFamilyAvatars: boolean;
+  onChangeTestPacks: (on: boolean) => void;
+  onChangeFamilyAvatars: (on: boolean) => void;
+  onClose: () => void;
+}): JSX.Element | null {
+  if (!props.open) return null;
+  return (
+    <div
+      role="presentation"
+      className="bz-modal-overlay"
+      onMouseDown={(evt) => {
+        if (evt.target === evt.currentTarget) props.onClose();
+      }}
+    >
+      <div className="bz-modal bz-secret-menu" role="dialog" aria-modal="true" aria-label="Menu secret">
+        <label className="bz-secret-toggle">
+          <input
+            type="checkbox"
+            checked={props.enableTestPacks}
+            onChange={(event) => props.onChangeTestPacks(event.target.checked)}
+          />
+          Activer les packs de tests
+        </label>
+        <label className="bz-secret-toggle">
+          <input
+            type="checkbox"
+            checked={props.enableFamilyAvatars}
+            onChange={(event) => props.onChangeFamilyAvatars(event.target.checked)}
+          />
+          Activer les avatars de la famille
+        </label>
+        <div className="bz-modal-actions">
+          <button type="button" className="bz-primary" onClick={props.onClose}>
+            Fermer
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Shell(props: {
   title: string;
   children: React.ReactNode;
   /** * Wider readable column on host dashboard. */
   wide?: boolean;
 }): JSX.Element {
+  const location = useLocation();
+  const secretAllowed = location.pathname === "/" || location.pathname === "/create";
+  const clickTimesRef = useRef<number[]>([]);
+  const [secretOpen, setSecretOpen] = useState(false);
+  const [enableTestPacks, setEnableTestPacks] = useState(() => readSecretFlag(SECRET_TEST_PACKS_KEY));
+  const [enableFamilyAvatars, setEnableFamilyAvatars] = useState(() =>
+    readSecretFlag(SECRET_FAMILY_AVATARS_KEY),
+  );
+
+  function onLogoClick(event: React.MouseEvent<HTMLAnchorElement>): void {
+    if (!secretAllowed) return;
+    const now = Date.now();
+    const recent = clickTimesRef.current.filter((at) => now - at <= SECRET_LOGO_CLICK_WINDOW_MS);
+    recent.push(now);
+    clickTimesRef.current = recent;
+    if (recent.length >= SECRET_LOGO_CLICK_COUNT) {
+      // * The seventh click opens the menu instead of following the home link.
+      event.preventDefault();
+      clickTimesRef.current = [];
+      setEnableTestPacks(readSecretFlag(SECRET_TEST_PACKS_KEY));
+      setEnableFamilyAvatars(readSecretFlag(SECRET_FAMILY_AVATARS_KEY));
+      setSecretOpen(true);
+    }
+  }
+
   return (
     <div className="bz-app">
       <div
         className={`bz-shell-container${props.wide ? " bz-shell--wide" : ""}`}
       >
         <header className="bz-header">
-          <Link to="/" className="bz-logo" style={{ fontSize: 24 }}>
+          <Link to="/" className="bz-logo" style={{ fontSize: 24 }} onClick={onLogoClick}>
             <span>buzzy</span>
             <span className="bz-logo-dot" />
           </Link>
@@ -1184,6 +1348,20 @@ function Shell(props: {
           </nav>
         </header>
         {props.children}
+        <SecretMenuModal
+          open={secretOpen}
+          enableTestPacks={enableTestPacks}
+          enableFamilyAvatars={enableFamilyAvatars}
+          onChangeTestPacks={(on) => {
+            setEnableTestPacks(on);
+            writeSecretFlag(SECRET_TEST_PACKS_KEY, on);
+          }}
+          onChangeFamilyAvatars={(on) => {
+            setEnableFamilyAvatars(on);
+            writeSecretFlag(SECRET_FAMILY_AVATARS_KEY, on);
+          }}
+          onClose={() => setSecretOpen(false)}
+        />
       </div>
     </div>
   );
@@ -1454,11 +1632,15 @@ function Join(): JSX.Element {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    const partyQuery =
+      snap?.id !== undefined && snap.id !== ""
+        ? `?partyId=${encodeURIComponent(snap.id)}`
+        : "";
     void fetchJson<{
       defaultKey: string;
       avatars: Array<{ key: string; label: string; url: string }>;
-    }>(`/api/avatars`).then(setAvatarsLib);
-  }, []);
+    }>(`/api/avatars${partyQuery}`).then(setAvatarsLib);
+  }, [snap?.id]);
 
   useEffect(() => {
     void fetchJson<{ defaultBuzzerKey: string; sounds: CatalogSoundEntry[] }>(`/api/sounds`).then(
@@ -2470,6 +2652,8 @@ function Create(): JSX.Element {
         allowRename,
         allowTeamChange,
         nextQuestionCountdownSec,
+        enableTestPacks: readSecretFlag(SECRET_TEST_PACKS_KEY),
+        enableFamilyAvatars: readSecretFlag(SECRET_FAMILY_AVATARS_KEY),
       };
       const res = await fetchJson<{
         adminToken: string;
@@ -2574,6 +2758,7 @@ function Play(): JSX.Element {
     choiceIndex: number;
     verdict?: "good" | "bad";
   } | null>(null);
+  const [quizChoiceHint, setQuizChoiceHint] = useState<string | null>(null);
   const [lobbySoundsLib, setLobbySoundsLib] = useState<{
     defaultBuzzerKey: string;
     sounds: CatalogSoundEntry[];
@@ -2739,7 +2924,15 @@ function Play(): JSX.Element {
   useEffect(() => {
     setQuizSelected(null);
     setQuizBuzzLocked(null);
+    setQuizChoiceHint(null);
   }, [quizSurfaceKey]);
+
+  useEffect(() => {
+    if (quizChoiceHint === null) return undefined;
+    // INCERTAIN: FB Coding Agent, 24/12/2026, message « Choisis d'abord une réponse ! » affiché 3 s, à confirmer par Minipen
+    const tid = window.setTimeout(() => setQuizChoiceHint(null), 3000);
+    return (): void => window.clearTimeout(tid);
+  }, [quizChoiceHint]);
 
   useEffect(() => {
     if (quizAutoToast === null) return undefined;
@@ -2750,12 +2943,48 @@ function Play(): JSX.Element {
   async function buzz(): Promise<void> {
     if (!pid || jwt === null || jwt === "") return;
     if (buzzLock.current || !canBuzz || buzzPending) return;
+    const quizMode = snap?.quizAnswerMode ?? null;
+    const selfId = parseJwtPlayerSub(jwt);
+    const hasHand = typeof selfId === "string" && snap?.quizHandPlayerId === selfId;
+    if (quizMode === "speed" && hasHand) {
+      if (typeof quizSelected !== "number") {
+        setQuizChoiceHint("Choisis d'abord une réponse !");
+        return;
+      }
+      buzzLock.current = true;
+      setErr(null);
+      setBuzzPending(true);
+      try {
+        const res = await fetchJson<{ snapshot: PartySnapshot }>(`/api/parties/${pid}/me/quiz-answer`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${jwt}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ choiceIndex: quizSelected }),
+        });
+        setSnap(res.snapshot);
+        setQuizBuzzLocked({ choiceIndex: quizSelected });
+      } catch (e3) {
+        setErr(e3 instanceof Error ? e3.message : "Réponse refusée");
+      } finally {
+        buzzLock.current = false;
+        setBuzzPending(false);
+      }
+      return;
+    }
     buzzLock.current = true;
     if (
       snap?.gameBoard?.kind === "quiz" &&
+      quizMode !== "speed" &&
       typeof quizSelected !== "number"
     ) {
-      setErr("Choisis une réponse avant de buzzer.");
+      if (quizMode === "everyone") {
+        setQuizChoiceHint("Choisis d'abord une réponse !");
+      } else {
+        setErr("Choisis une réponse avant de buzzer.");
+      }
+      buzzLock.current = false;
       return;
     }
     setErr(null);
@@ -2773,7 +3002,11 @@ function Play(): JSX.Element {
       const body: { quizChoiceIndex?: number; clientTimestamp: number } = {
         clientTimestamp,
       };
-      if (snap?.gameBoard?.kind === "quiz" && typeof quizSelected === "number") {
+      if (
+        snap?.gameBoard?.kind === "quiz" &&
+        quizMode !== "speed" &&
+        typeof quizSelected === "number"
+      ) {
         body.quizChoiceIndex = quizSelected;
       }
 
@@ -2796,7 +3029,12 @@ function Play(): JSX.Element {
         });
       }
     } catch (e3) {
-      setErr(e3 instanceof Error ? e3.message : "Buzz refusé");
+      const message = e3 instanceof Error ? e3.message : "Buzz refusé";
+      if (quizMode === "everyone" && message.includes("QUIZ_CHOICE_REQUIRED")) {
+        setQuizChoiceHint("Choisis d'abord une réponse !");
+      } else {
+        setErr(message);
+      }
     } finally {
       buzzLock.current = false;
       setBuzzPending(false);
@@ -2839,10 +3077,31 @@ function Play(): JSX.Element {
   const canChatRoom = snap.state === "lobby" || snap.state === "between_rounds";
   const countdownLeft = buzzerCountdownRemainingSec(snap, countdownNow);
   const canBuzz = snap.state === "round_active" && (snap.buzzWindowOpen || countdownLeft === 0);
+  const quizModeNow = snap.quizAnswerMode ?? null;
+  const lockedOut =
+    typeof myId === "string" && (snap.quizLockedOutPlayerIds ?? []).includes(myId);
+  const validatedEveryone =
+    typeof myId === "string" && (snap.quizValidatedPlayerIds ?? []).includes(myId);
+  const hasQuizHand = typeof myId === "string" && snap.quizHandPlayerId === myId;
   const queuedBuzz =
     typeof myId === "string" &&
     (snap.buzzOrder.some((bid) => bid === myId) ||
       (snap.pendingBuzzPlayerIds ?? []).includes(myId));
+  const speedWaitingForHand = quizModeNow === "speed" && queuedBuzz && !hasQuizHand && !lockedOut;
+  const showBuzzButton =
+    canBuzz &&
+    !lockedOut &&
+    !validatedEveryone &&
+    (quizModeNow === "speed" ? !queuedBuzz || hasQuizHand : !queuedBuzz);
+  const canPickQuizChoice =
+    canBuzz &&
+    !lockedOut &&
+    !validatedEveryone &&
+    (quizModeNow === "speed"
+      ? hasQuizHand
+      : quizModeNow === "everyone"
+        ? true
+        : !queuedBuzz);
 
   async function markReady(ready: boolean): Promise<void> {
     if (!pid || jwt === null || jwt === "") return;
@@ -2937,17 +3196,23 @@ function Play(): JSX.Element {
         </div>
       ) : countdownLeft !== null && countdownLeft > 0 ? (
         <BuzzCountdownButton startedAt={snap.countdownStartedAt} durationSec={buzzerSec} nowMs={countdownNow} />
-      ) : canBuzz && !queuedBuzz ? (
+      ) : showBuzzButton ? (
         <button
           type="button"
           onClick={() => void buzz()}
-          disabled={(snap.gameBoard?.kind === "quiz" && quizSelected === null) || buzzPending}
+          disabled={
+            buzzPending ||
+            (snap.gameBoard?.kind === "quiz" &&
+              quizModeNow !== "speed" &&
+              quizModeNow !== "everyone" &&
+              quizSelected === null)
+          }
           className="bz-buzz-btn bz-buzz-armed"
-          aria-label="Buzz"
+          aria-label={quizModeNow === "everyone" || (quizModeNow === "speed" && hasQuizHand) ? "Valider" : "Buzz"}
         >
-          BUZZ !
+          {quizModeNow === "everyone" || (quizModeNow === "speed" && hasQuizHand) ? "Valider" : "BUZZ !"}
         </button>
-      ) : queuedBuzz || buzzPending ? (
+      ) : queuedBuzz || buzzPending || speedWaitingForHand || lockedOut || validatedEveryone ? (
         <>
           <button type="button" className="bz-buzz-btn bz-buzz-sent" disabled>
             Buzz envoyé
@@ -2991,6 +3256,7 @@ function Play(): JSX.Element {
     const quiz = board !== null && board.kind === "quiz" ? board : null;
     const ready = board !== null && board.kind === "ready_hold" ? board : null;
     const resultOn = quiz !== null && quiz.choiceCounts != null;
+    const intermission = snap.quizIntermission ?? null;
     return (
       <PlayFrame
         mode="live"
@@ -3008,8 +3274,12 @@ function Play(): JSX.Element {
         correctIndex={resultOn ? (quiz?.correctChoiceIndex ?? null) : null}
         selectedIndex={quizSelected}
         counts={resultOn ? (quiz?.choiceCounts ?? null) : null}
-        interactive={canBuzz && !queuedBuzz && quiz !== null}
+        interactive={canPickQuizChoice && quiz !== null}
         onPick={(index) => setQuizSelected(index)}
+        results={intermission != null ? <QuizIntermissionPanel intermission={intermission} /> : undefined}
+        hint={
+          quizChoiceHint !== null ? <p className="bz-quiz-choice-hint">{quizChoiceHint}</p> : undefined
+        }
         header={
           <>
             <span className="bz-logo">buzzy</span>
@@ -3074,7 +3344,10 @@ function Play(): JSX.Element {
       </section>
 
       {err ? <p style={{ color: "crimson" }}>{err}</p> : null}
+      {quizChoiceHint !== null ? <p className="bz-quiz-choice-hint">{quizChoiceHint}</p> : null}
       {livePausedAt !== null ? <p className="bz-live-pause">Pause</p> : null}
+
+      {snap.quizIntermission != null ? <QuizIntermissionPanel intermission={snap.quizIntermission} /> : null}
 
       <QuestionCountdownFrame
         startedAt={gapSec > 0 ? pauseStartedAt : null}
@@ -3095,7 +3368,7 @@ function Play(): JSX.Element {
                   onPick: (ix) => {
                     setQuizSelected(ix);
                   },
-                  canPick: canBuzz && !queuedBuzz,
+                  canPick: canPickQuizChoice,
                 }
               : undefined
           }
@@ -3784,6 +4057,9 @@ function Admin(): JSX.Element {
   const [addMancheFlavor, setAddMancheFlavor] = useState<"pack" | "youtube" | "local_video">(
     "pack",
   );
+  // INCERTAIN: FB Coding Agent, 24/12/2026, mode QCM par défaut « Tout le monde répond » à l'ajout d'une manche, à confirmer par Minipen
+  const [modalQuizMode, setModalQuizMode] = useState<"speed" | "everyone">("everyone");
+  const [modalSpeedBonus, setModalSpeedBonus] = useState(false);
   const [modalPackBasename, setModalPackBasename] = useState("");
   const [modalMancheTitle, setModalMancheTitle] = useState("");
   const [modalSiteUrl, setModalSiteUrl] = useState("");
@@ -3827,8 +4103,8 @@ function Admin(): JSX.Element {
   useEffect(() => {
     void fetchJson<{
       packs: Array<{ basename: string; id: string; title: string; roundCount: number }>;
-    }>(`/api/packs`).then((r) => setPacksList(r.packs));
-  }, []);
+    }>(`/api/packs?partyId=${encodeURIComponent(pid)}`).then((r) => setPacksList(r.packs));
+  }, [pid]);
 
   useEffect(() => {
     if (packsList.length === 0) return;
@@ -4104,6 +4380,8 @@ function Admin(): JSX.Element {
           kind: "pack_quiz",
           title,
           packBasename: modalPackBasename,
+          quizMode: modalQuizMode,
+          speedBonusEnabled: modalQuizMode === "everyone" && modalSpeedBonus,
         });
         setSnap(p);
       } else if (addMancheFlavor === "youtube") {
@@ -4303,14 +4581,14 @@ function Admin(): JSX.Element {
       });
       const packsRes = await fetchJson<{
         packs: Array<{ basename: string; id: string; title: string; roundCount: number }>;
-      }>(`/api/packs`);
+      }>(`/api/packs?partyId=${encodeURIComponent(pid)}`);
       setPacksList(packsRes.packs);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
       setEditorSaving(false);
     }
-  }, [bearer, editorSession, hostBasePath]);
+  }, [bearer, editorSession, hostBasePath, pid]);
 
   const onImportMeasured = useCallback(
     (snapshot: PackFitSnapshot): void => {
@@ -4337,7 +4615,7 @@ function Admin(): JSX.Element {
           }
           const packsRes = await fetchJson<{
             packs: Array<{ basename: string; id: string; title: string; roundCount: number }>;
-          }>(`/api/packs`);
+          }>(`/api/packs?partyId=${encodeURIComponent(pid)}`);
           setPacksList(packsRes.packs);
           setEditorSession({ editorId: job.editorId, pack: shrunk.pack, notices });
           setImportJob(null);
@@ -4904,6 +5182,8 @@ function Admin(): JSX.Element {
 
           {err ? <pre className="bz-err">{err}</pre> : null}
 
+          {snap.quizIntermission != null ? <QuizIntermissionPanel intermission={snap.quizIntermission} /> : null}
+
           {/* Game board — same component, with revealCorrect for host */}
           <GameBoardPanel
             board={snap.gameBoard ?? null}
@@ -5015,6 +5295,45 @@ function Admin(): JSX.Element {
                         ) : null}
                         {playing ? <span className="bz-manche-row-live">● en cours</span> : null}
                       </span>
+                      {mancheRow.kind === "pack_quiz" ? (
+                        <span className="bz-manche-quiz-mode">
+                          {/* INCERTAIN: FB Coding Agent, 24/12/2026, libellés admin « Rapidité » / « Tout le monde répond » / « Bonus de rapidité (+1 pt) », à confirmer par Minipen */}
+                          <label>
+                            <select
+                              value={mancheRow.quizMode === "speed" || mancheRow.quizMode === "everyone" ? mancheRow.quizMode : "everyone"}
+                              disabled={playing}
+                              onChange={(event) => {
+                                const next = event.target.value === "speed" ? "speed" : "everyone";
+                                void callHostSnapshot(`${hostBasePath}/host/manche/quiz-mode`, "POST", {
+                                  id: mancheRow.id,
+                                  quizMode: next,
+                                  speedBonusEnabled: next === "everyone" && mancheRow.speedBonusEnabled === true,
+                                }).then(setSnap);
+                              }}
+                            >
+                              <option value="speed">Rapidité</option>
+                              <option value="everyone">Tout le monde répond</option>
+                            </select>
+                          </label>
+                          {mancheRow.quizMode !== "speed" ? (
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={mancheRow.speedBonusEnabled === true}
+                                disabled={playing}
+                                onChange={(event) => {
+                                  void callHostSnapshot(`${hostBasePath}/host/manche/quiz-mode`, "POST", {
+                                    id: mancheRow.id,
+                                    quizMode: "everyone",
+                                    speedBonusEnabled: event.target.checked,
+                                  }).then(setSnap);
+                                }}
+                              />
+                              Bonus de rapidité (+1 pt)
+                            </label>
+                          ) : null}
+                        </span>
+                      ) : null}
                       <button
                         type="button"
                         title="Jouer cette manche"
@@ -5347,6 +5666,29 @@ function Admin(): JSX.Element {
                       ))}
                     </select>
                   </label>
+                  <label style={{ display: "block", marginBottom: 8 }}>
+                    Mode QCM
+                    <select
+                      style={{ display: "block", width: "100%", marginTop: 6 }}
+                      value={modalQuizMode}
+                      onChange={(event) =>
+                        setModalQuizMode(event.target.value === "speed" ? "speed" : "everyone")
+                      }
+                    >
+                      <option value="speed">Rapidité</option>
+                      <option value="everyone">Tout le monde répond</option>
+                    </select>
+                  </label>
+                  {modalQuizMode === "everyone" ? (
+                    <label style={{ display: "block", marginBottom: 8 }}>
+                      <input
+                        type="checkbox"
+                        checked={modalSpeedBonus}
+                        onChange={(event) => setModalSpeedBonus(event.target.checked)}
+                      />{" "}
+                      Bonus de rapidité (+1 pt)
+                    </label>
+                  ) : null}
                   <label style={{ display: "block", marginBottom: 8 }}>
                     Titre affiché (optionnel ; par défaut le titre du JSON)
                     <input
@@ -5967,7 +6309,16 @@ function BroadcastSurface(props: {
   const podiumLive = !preview && snap.state === "round_active" && snap.manchePodium != null ? snap.manchePodium : null;
 
   return (
-    <div className={preview ? "bz-broadcast bz-broadcast--preview" : podiumLive !== null ? "bz-broadcast bz-broadcast--podium" : "bz-broadcast"}>
+    <div
+      className={[
+        "bz-broadcast",
+        preview ? "bz-broadcast--preview" : "",
+        podiumLive !== null ? "bz-broadcast--podium" : "",
+        snap.state === "round_active" && showRanking && podiumLive === null ? "bz-broadcast--with-sidebar" : "",
+      ]
+        .filter((part) => part !== "")
+        .join(" ")}
+    >
       {preview || props.showHostReturn !== true ? null : (
         <button
           type="button"
@@ -6032,6 +6383,8 @@ function BroadcastSurface(props: {
           </p>
         ) : null}
 
+        {snap.quizIntermission != null ? <QuizIntermissionPanel intermission={snap.quizIntermission} /> : null}
+
         {/* INCERTAIN: the broadcast screen still shows the pre-buzzer countdown as large digits, in addition to the player button. */}
         {snap.state === "round_active" &&
         snap.countdownStartedAt !== null &&
@@ -6082,7 +6435,7 @@ function BroadcastSurface(props: {
           </>
         ) : null}
 
-        {snap.state === "round_active" && quizBoard !== null ? (
+        {snap.state === "round_active" && quizBoard !== null && snap.quizIntermission == null ? (
           <>
             <div className="bz-bc-meta">
               Manche {quizBoard.roundNumberHuman} · Question{" "}

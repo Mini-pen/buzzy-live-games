@@ -138,6 +138,8 @@ export function publicSnapshotForParty(part: {
     mancheScript: part.mancheScript.map((item) => ({
       ...item,
       broadcastViewMode: item.broadcastViewMode ?? null,
+      quizMode: item.quizMode === "speed" || item.quizMode === "everyone" ? item.quizMode : null,
+      speedBonusEnabled: item.speedBonusEnabled === true,
     })),
     activeMancheId: part.activeMancheId,
     allowPlayerAudioControl: part.allowPlayerAudioControl,
