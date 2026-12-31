@@ -1686,10 +1686,10 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
   - Une case est valide si sa réponse est reconnue, remplit le critère de la colonne **et** commence par la lettre.
   - **Barème :** case valide et réponse que personne d'autre n'a donnée dans cette colonne **2 points**, case valide partagée **1 point**, case vide ou refusée 0.
   - **Révélation :** la grille de chacun, puis un exemple de réponse valide pour chaque case restée vide par tous.
-- **Patate chaude (`lexicon_chain`)** — paramètres : lexique, critère, durée d'un tour (10 s par défaut), mode **oral** (par défaut) ou **écrit**, joueurs ou équipes.
+- **Patate chaude (`lexicon_chain`)** — paramètres : lexique, critère, durée d'un tour (10 s par défaut), nombre de vies (1 par défaut), mode **oral** (par défaut) ou **écrit**, joueurs ou équipes.
   - L'ordre de passage est tiré au sort au lancement et affiché. Le téléphone du joueur dont c'est le tour vibre et affiche « À toi ! » et son chrono.
   - **Mode oral :** le joueur dit son mot. L'animateur dispose de **Validé** (champ de saisie avec reconnaissance du lexique pour retrouver l'entrée en deux lettres), **Déjà dit** et **Refusé**. **Mode écrit :** le joueur tape son mot, la reconnaissance s'applique sans arbitrage, sauf saisie inconnue.
-  - Un joueur **sèche** et est éliminé quand son chrono expire, ou quand sa réponse est refusée, déjà dite ou hors critère. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : élimination dès la première erreur, ou vies (ex. 2 vies).
+  - Un joueur **sèche** quand son chrono expire, ou quand sa réponse est refusée, déjà dite ou hors critère : il perd une vie, et il est éliminé quand il n'en a plus. **Nombre de vies réglable par manche (Décidé Minipen, 31/12/2026)** : paramètre `lives` (entier de 1 à 9), **1 par défaut** (élimination à la première erreur), choisi par l'animateur à l'ajout de la manche. Les vies restantes de chacun sont affichées sur son téléphone et sur la diffusion. Après une vie perdue, le tour passe au joueur suivant.
   - **Points :** 1 point par mot validé ; le dernier joueur (ou la dernière équipe) en lice gagne **5 points** bonus. Si toutes les réponses valides ont été données, la manche s'arrête et tous les joueurs encore en lice partagent la victoire.
   - La diffusion affiche les mots déjà dits et le **nombre de réponses encore possibles** (« encore 23 pays sans accès à la mer »).
 - **Saisie joueur :** champ texte de 60 caractères au plus, envoi par la touche Entrée ou un bouton. Le champ se vide après chaque envoi pour enchaîner. Le serveur limite le débit (10 envois par tranche de 5 secondes et par joueur) pour éviter le remplissage automatique. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : limite de débit.
@@ -1714,7 +1714,7 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
 4. Une saisie inconnue écrite par trois joueurs n'apparaît qu'une fois dans l'arbitrage de l'animateur, et la décision s'applique aux trois.
 5. « Le plus de mots » : la diffusion n'affiche jamais les mots pendant le chrono ; le barème par rareté donne 3, 2 et 1 points comme décrit ; la révélation liste les réponses que personne n'a trouvées.
 6. Petit bac : aucune lettre tirée ne laisse une colonne sans réponse possible ; « Stop ! » ramène le chrono restant à 10 s ; le barème 2 / 1 / 0 est respecté.
-7. Patate chaude : un mot déjà dit est refusé ; un joueur dont le chrono expire est éliminé ; la diffusion affiche le nombre de réponses encore possibles ; le dernier en lice gagne le bonus.
+7. Patate chaude : un mot déjà dit est refusé ; avec 1 vie, un joueur dont le chrono expire est éliminé ; avec 3 vies, il est éliminé à sa troisième erreur et ses vies restantes s'affichent ; la diffusion affiche le nombre de réponses encore possibles ; le dernier en lice gagne le bonus.
 8. Le pack Géographie contient les 195 États du référentiel, les entrées à reconnaissance partielle étiquetées, et les 50 États américains, avec leurs étiquettes et une date de vérification des sources.
 
 
