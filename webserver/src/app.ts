@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +16,7 @@ import type { ImportedPackStore } from "./games/zipPackImporter.js";
 import type { PackEditorStore } from "./games/packEditor.js";
 import { registerPartyRoutes } from "./http/routesParty.js";
 import { resolveAvatarsServingRoot } from "./avatars/catalog.js";
+import { buildIdFromIndexHtml } from "./domain/clientBuild.js";
 
 export interface BuildDeps {
   config: AppConfig;
@@ -106,8 +108,20 @@ export async function buildApp(opts: BuildDeps): Promise<ReturnType<typeof Fasti
     },
   );
 
+  // * Client build served right now (null outside production): lets open tabs offer a reload.
+  let servedClientBuild: string | null = null;
+  app.get("/api/version", async (_req, reply) => {
+    void reply.header("Cache-Control", "no-store");
+    return { clientBuild: servedClientBuild };
+  });
+
   if (isProd) {
     const clientRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "client");
+    try {
+      servedClientBuild = buildIdFromIndexHtml(await readFile(path.join(clientRoot, "index.html"), "utf8"));
+    } catch {
+      servedClientBuild = null;
+    }
     await app.register(fastifyStatic, {
       root: clientRoot,
       wildcard: false,

@@ -35,6 +35,7 @@ import {
   resumablePlayerName,
 } from "../../src/domain/playerResumeStorage";
 import { GAME_KIND_META, mancheMeta } from "../../src/domain/mancheGameKind";
+import { buildIdFromScriptSources, isNewBuildAvailable } from "../../src/domain/clientBuild";
 import {
   markTutorialSeen,
   readSeenTutorials,
@@ -6937,9 +6938,74 @@ function BroadcastSurface(props: {
   );
 }
 
+/**
+ * * « Nouvelle version disponible » : a tab opened before a deploy keeps the old code until it
+ *   reloads. Checks the served build on load, every 2 minutes and when the tab comes back.
+ */
+function NewVersionBanner(): JSX.Element | null {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const running = buildIdFromScriptSources(
+      [...document.querySelectorAll<HTMLScriptElement>("script[src]")].map((script) => script.src),
+    );
+    if (running === null) return undefined;
+    let stopped = false;
+    const check = (): void => {
+      void fetchJson<{ clientBuild?: string | null }>("/api/version")
+        .then((res) => {
+          if (!stopped && isNewBuildAvailable(running, res.clientBuild ?? null)) setAvailable(true);
+        })
+        .catch(() => {
+          /* * Offline or server restarting: try again on the next tick. */
+        });
+    };
+    check();
+    const timer = window.setInterval(check, 120_000);
+    const onVisible = (): void => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return (): void => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+  if (!available) return null;
+  return (
+    <div
+      role="status"
+      className="bz-new-version-banner"
+      style={{
+        position: "fixed",
+        top: 8,
+        left: "50%",
+        transform: "translateX(-50%)",
+        zIndex: 1000,
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        padding: "8px 14px",
+        borderRadius: 10,
+        background: "#ffc928",
+        color: "#14110a",
+        fontWeight: 700,
+        boxShadow: "0 4px 18px rgba(0, 0, 0, 0.45)",
+      }}
+    >
+      Nouvelle version du site disponible.
+      <button type="button" onClick={() => window.location.reload()}>
+        Recharger
+      </button>
+    </div>
+  );
+}
+
 export default function App(): JSX.Element {
   return (
     <VisibleErrorBoundary>
+    <NewVersionBanner />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/join" element={<Join />} />
