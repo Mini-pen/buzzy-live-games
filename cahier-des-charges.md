@@ -1645,6 +1645,79 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
 
 ---
 
+### 4.11 Jeux de lexique (« Le plus de mots », petit bac, patate chaude)
+
+**Comportement :**
+
+- **Le lexique vit dans le pack (Décidé Minipen, 31/12/2026).** Un pack thématique contient un ou plusieurs **lexiques** (listes de mots étiquetés) et des **manches** qui y piochent. Plusieurs manches de types différents peuvent utiliser le même lexique. Premier pack visé : **Géographie**, avec deux lexiques, « Pays du monde » et « États des États-Unis ».
+- **Un lexique** déclare son **référentiel** (qu'est-ce qui compte comme entrée, sources, date de vérification), ses **étiquettes** et ses **entrées**. Chaque entrée a une forme affichée, des **variantes acceptées** (synonymes, anciens noms, formes avec article), des **étiquettes** (plusieurs par entrée) et des **données** facultatives (capitale, gentilé, emoji drapeau…).
+- **Référentiel « Pays du monde » (Décidé Minipen, 31/12/2026) :** les 193 États membres de l'ONU, plus les 2 États observateurs (Vatican, Palestine). Les territoires à reconnaissance partielle (Kosovo, Taïwan, Sahara occidental…) sont des entrées à part, étiquetées `reconnaissance-partielle`, qu'une manche inclut ou non. Continents et sous-régions suivent le découpage officiel de l'ONU (norme M49) ; les pays à cheval reçoivent aussi l'étiquette `transcontinental`. Catégories retenues (Décidé Minipen, 31/12/2026 : liste « exhaustive ») : régime (monarchie constitutionnelle, absolue, élective, royaume du Commonwealth, république), géographie physique (sans accès à la mer, insulaire, équateur, grands fleuves et massifs), langues officielles, organisations (UE, OTAN, Commonwealth, OPEP, Ligue arabe, Union africaine, G20), monnaie, motifs du drapeau, tailles (micro-États, plus de 100 millions d'habitants), conduite à gauche, sport (Coupe du monde de football, JO), frontières.
+- **Référentiel « États des États-Unis » :** les 50 États. Le district de Columbia et les territoires ne sont pas des États (exclus, ou entrées étiquetées à part). Étiquettes : régions et divisions du Bureau du recensement, 13 colonies d'origine, façades maritimes, frontaliers du Canada ou du Mexique, non contigus, États du Mississippi, capitale qui n'est pas la plus grande ville. Écartés : origine des noms (étymologies débattues) et étiquettes politiques datées.
+- **Trois nouveaux types de manche**, qui partagent la même chaîne « saisie → reconnaissance → arbitrage → points » :
+  1. **« Le plus de mots » (`lexicon_list`)** : un critère (ex. « pays d'Afrique »), un chrono ; chacun écrit en parallèle sur son téléphone le plus de mots possible.
+  2. **Petit bac (`lexicon_bac`)** : des colonnes (chacune = un critère) et une lettre tirée ; un mot par colonne commençant par la lettre.
+  3. **Patate chaude (`lexicon_chain`)** : un critère ; les joueurs (ou équipes) donnent un mot chacun leur tour, avec un chrono par tour, sans répéter ce qui a déjà été dit, jusqu'à ce que quelqu'un sèche.
+- **Critère d'une manche :** combinaison d'étiquettes du lexique, sous la forme « toutes de », « au moins une de », « aucune de » (ex. `continent:afrique` + aucune de `reconnaissance-partielle`). Le serveur en déduit l'**ensemble des réponses valides** de la manche avant de la lancer, et refuse une manche dont l'ensemble est vide.
+
+**Acteurs :**
+
+- Joueur : saisit des mots (« Le plus de mots », petit bac) ou parle à son tour (patate chaude orale), voit ses mots reconnus, ses points.
+- Animateur : lance la manche, arbitre les mots que le lexique ne reconnaît pas, valide ou refuse à la voix en patate chaude orale.
+- Diffusion : chrono, compteurs, puis révélation des réponses (dont « ceux que personne n'a trouvés »).
+
+**Règles métier :**
+
+- **Reconnaissance d'une réponse (le cœur du système) :**
+  1. **Normalisation** de la saisie et de chaque forme du lexique : minuscules, accents retirés (`é` → `e`, `î` → `i`), ligatures développées (`œ` → `oe`), tirets, apostrophes et ponctuation remplacés par une espace, espaces multiples réduites, **article de tête retiré** (`le`, `la`, `les`, `l'`, `the`). Ex. « Les Pays-Bas » → `pays bas`, « Côte-d'Ivoire » → `cote d ivoire`.
+  2. **Correspondance exacte** avec la forme affichée ou une variante de l'une des entrées du lexique de la manche (et seulement de ce lexique : « Géorgie » est l'État américain dans une manche États, le pays dans une manche Pays).
+  3. **Tolérance orthographique :** si rien ne correspond exactement, une faute est tolérée (distance d'édition 1) pour une saisie normalisée de 5 caractères ou plus, deux fautes (distance 2) à partir de 9 caractères, **à condition que la correction ne désigne qu'une seule entrée**. Sinon, rien n'est corrigé. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : seuils de tolérance.
+  4. **Réponse reconnue :** elle est affichée au joueur sous sa forme officielle (« tcheque republique » → « Tchéquie ✓ »), et elle compte comme l'entrée, pas comme le texte tapé (deux joueurs qui écrivent « Birmanie » et « Myanmar » ont donné la même réponse).
+  5. **Hors critère :** une entrée du lexique qui ne remplit pas le critère (« Brésil » dans « pays d'Afrique ») est refusée automatiquement, avec le motif « pas dans la catégorie ».
+  6. **Inconnue :** une saisie qui ne correspond à rien part en **arbitrage**. L'animateur voit chaque saisie inconnue une seule fois (regroupée par forme normalisée, avec le nombre de joueurs) et choisit **Accepter** ou **Refuser** ; la décision s'applique à tous ceux qui l'ont écrite. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : bouton « Accepter et ajouter au lexique » (enrichissement du pack via l'éditeur §4.2) dans une version suivante.
+  7. **Doublon :** la même entrée donnée deux fois par le même joueur ne compte qu'une fois (sans pénalité).
+- **« Le plus de mots » (`lexicon_list`)** — paramètres : lexique, critère, durée (90 s par défaut), barème.
+  - Pendant le chrono : le joueur tape un mot et l'envoie ; il voit immédiatement sa liste avec le statut de chaque mot (reconnu, hors catégorie, en arbitrage). La diffusion affiche le chrono et le **nombre** de mots reconnus par joueur, jamais les mots eux-mêmes (pour éviter la copie).
+  - À la fin : arbitrage des saisies inconnues, puis points, puis révélation.
+  - **Barème par rareté (par défaut)** : une entrée trouvée par un seul joueur vaut **3 points**, par exactement deux joueurs **2 points**, par trois joueurs ou plus **1 point**. Barème simple possible : 1 point par entrée. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : valeurs du barème par rareté. En équipes, les entrées de tous les membres d'une équipe forment une seule liste (une entrée trouvée par deux coéquipiers compte une fois).
+  - **Révélation :** les réponses trouvées (qui les a trouvées), puis **les réponses que personne n'a trouvées**, et le total possible (« 54 pays d'Afrique, vous en avez trouvé 31 »).
+- **Petit bac (`lexicon_bac`)** — paramètres : lexique, colonnes (de 2 à 6, chacune avec un libellé et un critère), nombre de lettres par manche (3 par défaut), durée par lettre (60 s par défaut).
+  - **Tirage des lettres :** seules les lettres **jouables** sont tirées : chaque colonne doit avoir au moins une réponse valide commençant par la lettre (après normalisation, donc article retiré : « Le Mali » compte pour M). Pas deux fois la même lettre dans une manche.
+  - **Fin d'une lettre :** au bout du chrono, ou **« Stop ! »** : le premier joueur qui a rempli toutes les colonnes peut appuyer sur Stop, ce qui ramène le chrono restant à 10 secondes pour tout le monde. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : durée après « Stop ! ».
+  - Une case est valide si sa réponse est reconnue, remplit le critère de la colonne **et** commence par la lettre.
+  - **Barème :** case valide et réponse que personne d'autre n'a donnée dans cette colonne **2 points**, case valide partagée **1 point**, case vide ou refusée 0.
+  - **Révélation :** la grille de chacun, puis un exemple de réponse valide pour chaque case restée vide par tous.
+- **Patate chaude (`lexicon_chain`)** — paramètres : lexique, critère, durée d'un tour (10 s par défaut), mode **oral** (par défaut) ou **écrit**, joueurs ou équipes.
+  - L'ordre de passage est tiré au sort au lancement et affiché. Le téléphone du joueur dont c'est le tour vibre et affiche « À toi ! » et son chrono.
+  - **Mode oral :** le joueur dit son mot. L'animateur dispose de **Validé** (champ de saisie avec reconnaissance du lexique pour retrouver l'entrée en deux lettres), **Déjà dit** et **Refusé**. **Mode écrit :** le joueur tape son mot, la reconnaissance s'applique sans arbitrage, sauf saisie inconnue.
+  - Un joueur **sèche** et est éliminé quand son chrono expire, ou quand sa réponse est refusée, déjà dite ou hors critère. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : élimination dès la première erreur, ou vies (ex. 2 vies).
+  - **Points :** 1 point par mot validé ; le dernier joueur (ou la dernière équipe) en lice gagne **5 points** bonus. Si toutes les réponses valides ont été données, la manche s'arrête et tous les joueurs encore en lice partagent la victoire.
+  - La diffusion affiche les mots déjà dits et le **nombre de réponses encore possibles** (« encore 23 pays sans accès à la mer »).
+- **Saisie joueur :** champ texte de 60 caractères au plus, envoi par la touche Entrée ou un bouton. Le champ se vide après chaque envoi pour enchaîner. Le serveur limite le débit (10 envois par tranche de 5 secondes et par joueur) pour éviter le remplissage automatique. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : limite de débit.
+- **Hors ligne pendant une manche :** les réponses déjà envoyées restent acquises ; la reprise de partie (§2.2, `allowPlayerResume`) ramène le joueur dans la manche en cours.
+
+**Manches proposées pour le pack Géographie** (choix incertain, Jarvis, 31/12/2026, à confirmer par Minipen) :
+
+1. **« Le tour du monde en 90 secondes »** — « Le plus de mots », tous les pays (sans reconnaissance partielle), barème par rareté.
+2. **« L'Afrique en une minute »** — « Le plus de mots », continent Afrique, 60 s.
+3. **« Couronnes et royaumes »** — « Le plus de mots », toutes les monarchies.
+4. **« Les 13 colonies »** — « Le plus de mots », États des 13 colonies d'origine (petit ensemble : le barème par rareté départage).
+5. **« Petit bac géo »** — colonnes Europe, Afrique, Asie, Amériques, Océanie, État américain ; 3 lettres.
+6. **« Patate chaude : pays sans accès à la mer »** — 44 réponses possibles, oral.
+7. **« Patate chaude : États américains »** — 50 réponses, oral.
+8. **« Drapeaux étoilés »** — « Le plus de mots », drapeaux qui portent au moins une étoile.
+
+**Critères d'acceptation :**
+
+1. Un pack peut déclarer un ou plusieurs lexiques et des manches qui y font référence ; l'import (§4.1) refuse une manche dont le lexique n'existe pas, dont une étiquette est inconnue ou dont l'ensemble de réponses valides est vide.
+2. « les pays-bas », « Pays Bas » et « PAYS-BAS » sont reconnus comme « Pays-Bas » ; « Tchequie » et « République tchèque » comme « Tchéquie » ; « Brezil » comme « Brésil » (une faute) ; une saisie à égale distance de deux entrées n'est pas corrigée et part en arbitrage.
+3. Dans une manche « pays d'Afrique », « Brésil » est refusé avec le motif « pas dans la catégorie », sans passer par l'arbitrage.
+4. Une saisie inconnue écrite par trois joueurs n'apparaît qu'une fois dans l'arbitrage de l'animateur, et la décision s'applique aux trois.
+5. « Le plus de mots » : la diffusion n'affiche jamais les mots pendant le chrono ; le barème par rareté donne 3, 2 et 1 points comme décrit ; la révélation liste les réponses que personne n'a trouvées.
+6. Petit bac : aucune lettre tirée ne laisse une colonne sans réponse possible ; « Stop ! » ramène le chrono restant à 10 s ; le barème 2 / 1 / 0 est respecté.
+7. Patate chaude : un mot déjà dit est refusé ; un joueur dont le chrono expire est éliminé ; la diffusion affiche le nombre de réponses encore possibles ; le dernier en lice gagne le bonus.
+8. Le pack Géographie contient les 195 États du référentiel, les entrées à reconnaissance partielle étiquetées, et les 50 États américains, avec leurs étiquettes et une date de vérification des sources.
+
+
 ## 5. À venir
 
 ### 5.1 Restant pour atteindre le MVP complet
