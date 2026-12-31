@@ -264,6 +264,12 @@ const autoPlayPauseResumeSchema = z.object({
   paused: z.boolean(),
 });
 
+const mergePlayersSchema = z.object({
+  playerIds: z.tuple([z.string().min(1).max(80), z.string().min(1).max(80)]),
+  displayNameFrom: z.string().min(1).max(80),
+  teamFrom: z.string().min(1).max(80),
+});
+
 const addMancheBody = z.union([
   addManchePackBody,
   addMancheYoutubeBody,
@@ -1005,6 +1011,26 @@ export async function registerPartyRoutes(
         store.adminKickPlayer(party, req.params.playerId);
         return snapHost(party);
       } catch (err) {
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  app.post<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/host/players/merge",
+    async (req, reply) => {
+      try {
+        const party = requireParty(store, req.params.partyId);
+        const token = readBearer(req.headers.authorization);
+        if (!store.verifyAdminToken(party, token))
+          return reply.status(401).send({ error: "UNAUTHORIZED" });
+        const body = mergePlayersSchema.parse(req.body ?? {});
+        store.adminMergePlayers(party, body);
+        return snapHost(party);
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return reply.status(400).send({ error: "VALIDATION", issues: err.issues });
+        }
         return replyDomain(reply, err);
       }
     },

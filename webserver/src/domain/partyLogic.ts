@@ -109,6 +109,7 @@ export function publicSnapshotForParty(part: {
     teamId: p.teamId,
     score: p.score,
     buzzSoundKey: p.buzzSoundKey,
+    joinedAt: p.joinedAt,
   }));
   playersArr.sort((a, b) => a.displayName.localeCompare(b.displayName, "fr"));
   const tailLen = 50;

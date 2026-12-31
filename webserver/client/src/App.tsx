@@ -229,6 +229,8 @@ interface PartySnapshot {
     teamId: number | null;
     score: number;
     buzzSoundKey: string;
+    /** * Join time (ms); the most recent player wins a host merge. */
+    joinedAt?: number;
   }>;
   teamScores: Record<string, number>;
   chatTail: Array<{ id: string; displayName: string; text: string; at: number }>;
@@ -1049,6 +1051,162 @@ function readyPhaseOnScreen(snap: PartySnapshot): boolean {
  *   Shown only while « Prêt ? » is enabled. Both glyphs are 1em so the names stay aligned.
  *   INCERTAIN: green check #1E7A3C and orange hourglass #F07800 are a Design UI proposal.
  */
+type MergeablePlayer = PartySnapshot["players"][number];
+
+/**
+ * * Host « Fusionner deux joueurs »: step 1 picks the two rows, step 2 the pseudo and team kept.
+ *   The most recent row survives (its device holds the live token); points add up.
+ */
+function MergePlayersDialog(props: {
+  players: MergeablePlayer[];
+  teamsOn: boolean;
+  onCancel: () => void;
+  onConfirm: (body: { playerIds: [string, string]; displayNameFrom: string; teamFrom: string }) => void;
+}): JSX.Element {
+  const { players, teamsOn, onCancel, onConfirm } = props;
+  const [idA, setIdA] = useState("");
+  const [idB, setIdB] = useState("");
+  const [step, setStep] = useState<1 | 2>(1);
+  const [nameFrom, setNameFrom] = useState("");
+  const [teamFrom, setTeamFrom] = useState("");
+  const a = players.find((p) => p.id === idA);
+  const b = players.find((p) => p.id === idB);
+  const ready = a !== undefined && b !== undefined && a.id !== b.id;
+  const newest = ready ? ((a.joinedAt ?? 0) > (b.joinedAt ?? 0) ? a : b) : undefined;
+  const oldest = ready ? (newest === a ? b : a) : undefined;
+  const teamLabel = (p: MergeablePlayer): string => (p.teamId == null ? "sans équipe" : `équipe ${p.teamId}`);
+
+  const select = (label: string, value: string, other: string, set: (v: string) => void) => (
+    <label style={{ display: "block", marginBottom: 10 }}>
+      {label}
+      <select
+        style={{ display: "block", width: "100%", marginTop: 6 }}
+        value={value}
+        onChange={(event) => set(event.target.value)}
+      >
+        <option value="">Choisir…</option>
+        {players.map((p) => (
+          <option key={p.id} value={p.id} disabled={p.id === other}>
+            {p.displayName} ({p.score} pts{teamsOn ? `, ${teamLabel(p)}` : ""})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  return (
+    <div
+      role="presentation"
+      className="bz-modal-overlay"
+      onMouseDown={(evt) => {
+        if (evt.target === evt.currentTarget) onCancel();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="merge-players-title"
+        className="bz-modal-dialog"
+        onMouseDown={(evt) => evt.stopPropagation()}
+      >
+        <h2 id="merge-players-title">Fusionner deux joueurs</h2>
+        {step === 1 || !ready ? (
+          <>
+            <p className="bz-muted" style={{ marginTop: 0 }}>
+              Pour un joueur qui a perdu sa session (téléphone éteint, navigateur vidé) et s’est
+              réinscrit : ses deux inscriptions deviennent une seule, points additionnés.
+            </p>
+            {select("Joueur", idA, idB, setIdA)}
+            {select("À fusionner avec", idB, idA, setIdB)}
+            <div className="bz-modal-actions">
+              <button type="button" onClick={onCancel}>
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="bz-primary"
+                disabled={!ready}
+                onClick={() => {
+                  if (newest === undefined) return;
+                  setNameFrom(newest.id);
+                  setTeamFrom(newest.id);
+                  setStep(2);
+                }}
+              >
+                Suivant
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <fieldset style={{ border: "none", padding: 0, margin: "0 0 10px" }}>
+              <legend>Pseudo conservé</legend>
+              {[newest, oldest].map((p) =>
+                p === undefined ? null : (
+                  <label key={p.id} style={{ display: "block" }}>
+                    <input
+                      type="radio"
+                      name="merge-name"
+                      checked={nameFrom === p.id}
+                      onChange={() => setNameFrom(p.id)}
+                    />{" "}
+                    {p.displayName}
+                    {p === newest ? " (le plus récent)" : ""}
+                  </label>
+                ),
+              )}
+            </fieldset>
+            {teamsOn ? (
+              <fieldset style={{ border: "none", padding: 0, margin: "0 0 10px" }}>
+                <legend>Équipe conservée</legend>
+                {[newest, oldest].map((p) =>
+                  p === undefined ? null : (
+                    <label key={p.id} style={{ display: "block" }}>
+                      <input
+                        type="radio"
+                        name="merge-team"
+                        checked={teamFrom === p.id}
+                        onChange={() => setTeamFrom(p.id)}
+                      />{" "}
+                      {teamLabel(p)} ({p.displayName}
+                      {p === newest ? ", le plus récent" : ""})
+                    </label>
+                  ),
+                )}
+              </fieldset>
+            ) : null}
+            <p style={{ margin: "0 0 6px" }}>
+              Points : {a.score} + {b.score} = <strong>{a.score + b.score}</strong>
+            </p>
+            <p className="bz-muted" style={{ margin: 0 }}>
+              L’appareil de l’inscription la plus récente ({newest?.displayName}) reste connecté ;
+              l’autre inscription est retirée de la partie.
+            </p>
+            <div className="bz-modal-actions">
+              <button type="button" onClick={() => setStep(1)}>
+                Retour
+              </button>
+              <button
+                type="button"
+                className="bz-primary"
+                onClick={() =>
+                  onConfirm({
+                    playerIds: [a.id, b.id],
+                    displayNameFrom: nameFrom,
+                    teamFrom: teamsOn ? teamFrom : (newest?.id ?? b.id),
+                  })
+                }
+              >
+                Fusionner
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ReadyListMark(props: { snap: PartySnapshot; playerId: string }): JSX.Element | null {
   if (props.snap.readyCheckEnabled !== true) return null;
   const ready = (props.snap.readyPlayers ?? []).includes(props.playerId);
@@ -4293,6 +4451,25 @@ function Admin(): JSX.Element {
     [callHostSnapshot, hostBasePath],
   );
 
+  const [mergePlayersOpen, setMergePlayersOpen] = useState(false);
+  const onHostMergePlayers = useCallback(
+    async (body: { playerIds: [string, string]; displayNameFrom: string; teamFrom: string }) => {
+      setErr(null);
+      try {
+        const p = await fetchJson<PartySnapshot>(`${hostBasePath}/host/players/merge`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` },
+          body: JSON.stringify(body),
+        });
+        setSnap(p);
+        setMergePlayersOpen(false);
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [hostBasePath, bearer],
+  );
+
   const onHostKickPlayerClick = useCallback(
     async (playerIdKick: string, displayNameKick: string): Promise<void> => {
       if (
@@ -5584,6 +5761,24 @@ function Admin(): JSX.Element {
                 </li>
               ))}
             </ul>
+            {sortedPlayers.length >= 2 ? (
+              <button
+                type="button"
+                className="bz-host-merge-players-btn"
+                title="Réunit les deux inscriptions d’un joueur qui a perdu sa session"
+                onClick={() => setMergePlayersOpen(true)}
+              >
+                Fusionner deux joueurs
+              </button>
+            ) : null}
+            {mergePlayersOpen ? (
+              <MergePlayersDialog
+                players={sortedPlayers}
+                teamsOn={snap.maxTeams !== null && snap.maxTeams >= 2}
+                onCancel={() => setMergePlayersOpen(false)}
+                onConfirm={(body) => void onHostMergePlayers(body)}
+              />
+            ) : null}
           </HostAsideBlock>
 
           <HostAsideBlock partyId={pid} blockId="chat" title="Chat">

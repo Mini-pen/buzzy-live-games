@@ -470,6 +470,8 @@ export interface PartyPublicSnapshot {
     score: number;
     /** * Catalog key for buzz SFX (`/games/sounds/catalog.json`). */
     buzzSoundKey: string;
+    /** * Join time (ms): the host merge keeps the most recent player by default. */
+    joinedAt: number;
   }>;
   teamScores: Record<string, number>;
   chatTail: ChatEntry[];

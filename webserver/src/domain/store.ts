@@ -511,6 +511,73 @@ export class PartyStore {
     this.notify(party.id, party, { kind: "player_kicked", playerId });
   }
 
+  /**
+   * * Host merge of two players, for a player who lost his token for good (dead phone, cleared
+   *   browser) and joined again. The most recent player survives: his token is the live one.
+   *   Points add up; pseudo and team come from the player the host picked. The older player is
+   *   removed like a kick, and his in-flight state for the current question goes to the survivor
+   *   when the survivor has none.
+   *   INCERTAIN: Jarvis, 2026-12-31, fusion de joueurs (survivant = plus récent, points additionnés,
+   *   avatar et son de buzz du survivant), à confirmer par Minipen
+   */
+  adminMergePlayers(
+    party: Party,
+    opts: { playerIds: [string, string]; displayNameFrom: string; teamFrom: string },
+  ): { survivorId: string; removedId: string } {
+    const [idA, idB] = opts.playerIds.map((id) => id.trim()) as [string, string];
+    if (idA === idB) {
+      throw Object.assign(new Error("Choisis deux joueurs différents."), { code: "BAD_MERGE" });
+    }
+    const a = party.players.get(idA);
+    const b = party.players.get(idB);
+    if (a === undefined || b === undefined) {
+      throw Object.assign(new Error("Ce joueur n'est plus dans la partie."), { code: "PLAYER_GONE" });
+    }
+    const pickFrom = (id: string): Player => {
+      const trimmed = id.trim();
+      if (trimmed === a.id) return a;
+      if (trimmed === b.id) return b;
+      throw Object.assign(new Error("Le pseudo et l'équipe viennent d'un des deux joueurs."), {
+        code: "BAD_MERGE",
+      });
+    };
+    const nameSource = pickFrom(opts.displayNameFrom);
+    const teamSource = pickFrom(opts.teamFrom);
+    const [older, survivor] = a.joinedAt <= b.joinedAt ? [a, b] : [b, a];
+    const removedId = older.id;
+
+    survivor.score += older.score;
+    survivor.displayName = nameSource.displayName;
+    survivor.teamId = teamSource.teamId;
+
+    const moveEntry = <V>(map: Map<string, V> | undefined): void => {
+      if (map === undefined) return;
+      const value = map.get(removedId);
+      if (value !== undefined && !map.has(survivor.id)) map.set(survivor.id, value);
+      map.delete(removedId);
+    };
+    moveEntry(party.buzzQuizGuess);
+    moveEntry(party.quizPicksThisQuestion);
+    moveEntry(party.quizValidationsThisQuestion);
+    party.clockSync.delete(removedId);
+    if (party.readyPlayers.delete(removedId)) party.readyPlayers.add(survivor.id);
+    if (party.quizLockedOutPlayerIds?.delete(removedId) === true) {
+      party.quizLockedOutPlayerIds.add(survivor.id);
+    }
+    party.buzzOrder = [...new Set(party.buzzOrder.map((id) => (id === removedId ? survivor.id : id)))];
+    const seenPending = new Set<string>();
+    party.pendingBuzzQueue = party.pendingBuzzQueue
+      .map((p) => (p.playerId === removedId ? { ...p, playerId: survivor.id } : p))
+      .filter((p) => (seenPending.has(p.playerId) ? false : (seenPending.add(p.playerId), true)));
+    if (party.quizHandPlayerId === removedId) party.quizHandPlayerId = survivor.id;
+    if (party.decidedBuzzWinnerId === removedId) party.decidedBuzzWinnerId = survivor.id;
+
+    party.players.delete(removedId);
+    this.touch(party);
+    this.notify(party.id, party, { kind: "player_kicked", playerId: removedId });
+    return { survivorId: survivor.id, removedId };
+  }
+
   patchPlayerSelf(
     party: Party,
     playerId: string,
