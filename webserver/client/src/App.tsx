@@ -28,6 +28,13 @@ import {
   shouldShowHostReturnLink,
 } from "../../src/domain/hostReturnLink";
 import {
+  forgetPlayerToken,
+  listPlayerTokenPartyIds,
+  readPlayerToken,
+  rememberPlayerToken,
+  resumablePlayerName,
+} from "../../src/domain/playerResumeStorage";
+import {
   BROADCAST_POINT_MODAL_CLOSE_MS,
   isPointModalVisible,
   nextQuestionCountdownProgress,
@@ -208,6 +215,8 @@ interface PartySnapshot {
   buzzWindowOpen: boolean;
   allowRename: boolean;
   allowTeamChange: boolean;
+  /** * Party option: the player token survives closing the tab, the join page offers to resume. */
+  allowPlayerResume?: boolean;
   maxTeams: number | null;
   closedAfterStart: boolean;
   hasStartedRound: boolean;
@@ -715,8 +724,9 @@ function HostJoinCode(props: { code: string }): JSX.Element {
   );
 }
 
-function playerSessionKey(pid: string): string {
-  return `partygames:playerJwt:${pid.trim().toLowerCase()}`;
+/** * localStorage when available (player resume), else null. */
+function persistentBucket(): Storage | null {
+  return typeof globalThis.localStorage === "undefined" ? null : localStorage;
 }
 
 /** * Countdown length locked for the question on screen. The settings fields stay editable for the next one. */
@@ -747,32 +757,11 @@ function findAdminBearerForPartyRouteId(routePartyIdRaw: string): string | null 
   return readHostToken(localStorage, canonicalPartyIdFromRoute(routePartyIdRaw));
 }
 
-/** * Case-insensitive lookup for player JWT (same issue as admin keys). */
+/** * Player JWT for a party: this tab first, then the persistent copy kept when resume is allowed. */
 function findPlayerJwtForPartyRouteId(routePartyIdRaw: string): string | null {
   if (routePartyIdRaw.trim() === "" || typeof globalThis.sessionStorage === "undefined")
     return null;
-  const needle = routePartyIdRaw.trim().toLowerCase();
-  const prefix = "partygames:playerJwt:";
-  let foundKey: string | null = null;
-  let tok: string | null = null;
-  for (let i = 0; i < sessionStorage.length; i += 1) {
-    const k = sessionStorage.key(i);
-    if (k === null || !k.startsWith(prefix)) continue;
-    const idPart = k.slice(prefix.length);
-    if (idPart.toLowerCase() === needle) {
-      const t = sessionStorage.getItem(k);
-      if (typeof t === "string" && t.length > 0) {
-        foundKey = k;
-        tok = t;
-        break;
-      }
-    }
-  }
-  if (tok !== null && foundKey !== null && foundKey !== playerSessionKey(needle)) {
-    sessionStorage.setItem(playerSessionKey(needle), tok);
-    sessionStorage.removeItem(foundKey);
-  }
-  return tok;
+  return readPlayerToken(sessionStorage, persistentBucket(), routePartyIdRaw);
 }
 
 /** * Normalizes party id from the route (store + API use lowercase UUIDs). */
@@ -883,15 +872,7 @@ function purgePlayerSessionForPartyRouteId(routePartyIdRaw: string): void {
   if (typeof globalThis.sessionStorage === "undefined") return;
   const needle = canonicalPartyIdFromRoute(routePartyIdRaw);
   if (needle === "") return;
-  const prefix = "partygames:playerJwt:";
-  const keysToDrop: string[] = [];
-  for (let i = 0; i < sessionStorage.length; i += 1) {
-    const k = sessionStorage.key(i);
-    if (k === null || !k.startsWith(prefix)) continue;
-    const idSuffix = k.slice(prefix.length);
-    if (canonicalPartyIdFromRoute(idSuffix) === needle) keysToDrop.push(k);
-  }
-  for (const k of keysToDrop) sessionStorage.removeItem(k);
+  forgetPlayerToken(sessionStorage, persistentBucket(), needle);
   const last = sessionStorage.getItem(STORAGE_LAST_PLAYER_PARTY);
   if (last !== null && canonicalPartyIdFromRoute(last) === needle) {
     sessionStorage.removeItem(STORAGE_LAST_PLAYER_PARTY);
@@ -919,17 +900,7 @@ function rememberAdminParty(partyId: string): void {
 
 function listPartyIdsWithStoredPlayerJwt(): string[] {
   if (typeof globalThis.sessionStorage === "undefined") return [];
-  const prefix = "partygames:playerJwt:";
-  const ids: string[] = [];
-  for (let i = 0; i < sessionStorage.length; i += 1) {
-    const k = sessionStorage.key(i);
-    if (k === null || !k.startsWith(prefix)) continue;
-    const id = k.slice(prefix.length);
-    const tok = sessionStorage.getItem(k);
-    if (typeof tok === "string" && tok.length > 0) ids.push(id);
-  }
-  ids.sort();
-  return ids;
+  return listPlayerTokenPartyIds(sessionStorage, persistentBucket());
 }
 
 function listPartyIdsWithStoredAdminToken(): string[] {
@@ -1734,7 +1705,13 @@ function Join(): JSX.Element {
         `/api/parties/${encodeURIComponent(pidCanon)}/join`,
         { method: "POST", body: JSON.stringify(body) },
       );
-      sessionStorage.setItem(playerSessionKey(pidCanon), res.playerToken);
+      rememberPlayerToken(
+        sessionStorage,
+        persistentBucket(),
+        pidCanon,
+        res.playerToken,
+        snap.allowPlayerResume === true,
+      );
       rememberPlayerParty(pidCanon, snap.joinCode);
       nav(`/party/${encodeURIComponent(pidCanon)}/play`);
     } catch (e2) {
@@ -1744,20 +1721,31 @@ function Join(): JSX.Element {
   }
 
   const needsTeam = snap !== null && snap.maxTeams !== null && snap.maxTeams >= 2;
+  /** * Pseudo to resume with: a stored token whose player is still in the party. */
+  const resumeToken =
+    joinPartyIdResolved !== "" ? peekPlayerJwt(joinPartyIdResolved) : null;
+  const resumeName =
+    resumeToken !== null && snap !== null ? resumablePlayerName(resumeToken, snap.players) : null;
 
   return (
     <Shell title="Rejoindre une partie">
-      {joinPartyIdResolved !== "" && peekPlayerJwt(joinPartyIdResolved) !== null ? (
-        <p style={{ marginBottom: 16 }}>
+      {resumeName !== null ? (
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ margin: "0 0 8px" }}>
+            Cet appareil participe déjà à cette partie sous le pseudo « {resumeName} ».
+          </p>
           <button
             type="button"
             onClick={() =>
               nav(`/party/${encodeURIComponent(joinPartyIdResolved)}/play`)
             }
           >
-            Reprendre le lobby (vous êtes déjà inscrit sur cet appareil)
+            Reprendre la partie en tant que « {resumeName} »
           </button>
-        </p>
+          <p className="bz-muted" style={{ margin: "8px 0 0" }}>
+            Ou inscris-toi ci-dessous comme nouveau joueur.
+          </p>
+        </div>
       ) : null}
       <form onSubmit={(e) => void onSubmit(e)} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <label>
@@ -2636,6 +2624,8 @@ function Create(): JSX.Element {
   const [closedAfterStart, setClosedAfterStart] = useState(false);
   const [allowRename, setAllowRename] = useState(true);
   const [allowTeamChange, setAllowTeamChange] = useState(true);
+  // INCERTAIN: Jarvis, 2026-12-31, reprise de partie joueur cochée par défaut à la création, à confirmer par Minipen
+  const [allowPlayerResume, setAllowPlayerResume] = useState(true);
   const [nextQuestionCountdownSec, setNextQuestionCountdownSec] = useState(5);
   const [err, setErr] = useState<string | null>(null);
 
@@ -2651,6 +2641,7 @@ function Create(): JSX.Element {
         closedAfterStart,
         allowRename,
         allowTeamChange,
+        allowPlayerResume,
         nextQuestionCountdownSec,
         enableTestPacks: readSecretFlag(SECRET_TEST_PACKS_KEY),
         enableFamilyAvatars: readSecretFlag(SECRET_FAMILY_AVATARS_KEY),
@@ -2719,6 +2710,15 @@ function Create(): JSX.Element {
             onChange={(e) => setAllowTeamChange(e.target.checked)}
           />{" "}
           Authoriser le changement d’équipe (lobby)
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={allowPlayerResume}
+            onChange={(e) => setAllowPlayerResume(e.target.checked)}
+          />{" "}
+          Reprise de partie : un joueur qui quitte la page puis revient (onglet fermé, QR code
+          rescanné) est reconnu sur son appareil et peut reprendre avec son pseudo
         </label>
         <label>
           Délai avant la question suivante (0–30 secondes, 0 = aucun)

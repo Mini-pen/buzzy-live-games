@@ -67,6 +67,7 @@ const createPartySchema = z
     closedAfterStart: z.boolean(),
     allowRename: z.boolean(),
     allowTeamChange: z.boolean(),
+    allowPlayerResume: z.boolean().optional(),
     nextQuestionCountdownSec: z
       .number()
       .int()
@@ -486,6 +487,7 @@ export async function registerPartyRoutes(
         closedAfterStart: body.closedAfterStart,
         allowRename: body.allowRename,
         allowTeamChange: body.allowTeamChange,
+        allowPlayerResume: body.allowPlayerResume === true,
         nextQuestionCountdownSec: body.nextQuestionCountdownSec,
         enableTestPacks: body.enableTestPacks === true,
         enableFamilyAvatars: body.enableFamilyAvatars === true,

@@ -158,3 +158,22 @@ describe("manche de partie · choix de la manche du pack", () => {
     });
   });
 });
+
+describe("option « reprise de partie » à la création", () => {
+  it("est exposée aux joueurs quand elle est cochée, absente sinon", async () => {
+    await withApp(async (app) => {
+      const base = { playersUnlimited: true, teamsUnlimited: true, closedAfterStart: false, allowRename: true, allowTeamChange: true };
+      for (const [payload, expected] of [
+        [{ ...base, allowPlayerResume: true }, true],
+        [{ ...base, allowPlayerResume: false }, false],
+        [base, false],
+      ] as const) {
+        const created = await app.inject({ method: "POST", url: "/api/parties", payload });
+        expect(created.statusCode).toBe(201);
+        const { joinCode } = created.json<{ joinCode: string }>();
+        const meta = await app.inject({ method: "GET", url: `/api/parties/meta-by-code/${joinCode}` });
+        expect(meta.json<{ snapshot: { allowPlayerResume: boolean } }>().snapshot.allowPlayerResume).toBe(expected);
+      }
+    });
+  });
+});

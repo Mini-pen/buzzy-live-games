@@ -138,6 +138,11 @@ export interface Party {
   closedAfterStart: boolean;
   allowRename: boolean;
   allowTeamChange: boolean;
+  /**
+   * * Player resume: the browser keeps the player token across tabs and visits, and the join page
+   *   offers « Reprendre la partie en tant que … ». Chosen at party creation.
+   */
+  allowPlayerResume?: boolean;
   players: Map<string, Player>;
   /** * Player IDs in buzz order during an active buzz window. */
   buzzOrder: string[];
@@ -452,6 +457,7 @@ export interface PartyPublicSnapshot {
   closedAfterStart: boolean;
   allowRename: boolean;
   allowTeamChange: boolean;
+  allowPlayerResume: boolean;
   playerCount: number;
   buzzOrder: string[];
   buzzWindowOpen: boolean;

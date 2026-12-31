@@ -69,6 +69,8 @@ export interface CreatePartyOpts {
   closedAfterStart: boolean;
   allowRename: boolean;
   allowTeamChange: boolean;
+  /** * Player resume across visits (see `Party.allowPlayerResume`). Off when omitted. */
+  allowPlayerResume?: boolean;
   /** * Initial next-question pause. Omitted values use the default (5 s). */
   nextQuestionCountdownSec?: number;
   enableTestPacks?: boolean;
@@ -295,6 +297,7 @@ export class PartyStore {
       closedAfterStart: opts.closedAfterStart,
       allowRename: opts.allowRename,
       allowTeamChange: opts.allowTeamChange,
+      allowPlayerResume: opts.allowPlayerResume === true,
       players: new Map(),
       buzzOrder: [],
       buzzQuizGuess: new Map(),

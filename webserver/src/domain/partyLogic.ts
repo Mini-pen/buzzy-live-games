@@ -82,6 +82,7 @@ export function publicSnapshotForParty(part: {
   closedAfterStart: boolean;
   allowRename: boolean;
   allowTeamChange: boolean;
+  allowPlayerResume?: boolean;
   players: Map<string, Player>;
   buzzOrder: string[];
   buzzWindowOpen: boolean;
@@ -126,6 +127,7 @@ export function publicSnapshotForParty(part: {
     closedAfterStart: part.closedAfterStart,
     allowRename: part.allowRename,
     allowTeamChange: part.allowTeamChange,
+    allowPlayerResume: part.allowPlayerResume === true,
     playerCount: part.players.size,
     buzzOrder: [...part.buzzOrder],
     buzzWindowOpen: part.buzzWindowOpen,
