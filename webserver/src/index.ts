@@ -25,7 +25,10 @@ function partyNotifyExtras(meta?: PartyNotifyMeta | PartyNotifyMeta[]): PartyNot
 async function main(): Promise<void> {
   const config = loadConfig();
   setBasePath(config.basePath);
-  const packs = await scanQuizPacks(config.gamesDir);
+  const packs = await scanQuizPacks(config.gamesDir, (issue) => {
+    // * Dropped packs used to vanish silently; say which file and why.
+    console.warn(`[packs] ${issue.kind} ${issue.file} : ${issue.message}`);
+  });
   quizPacksByRun = packs;
   console.info(`Indexed ${packs.size} quiz pack(s) under ${config.gamesDir}`);
 

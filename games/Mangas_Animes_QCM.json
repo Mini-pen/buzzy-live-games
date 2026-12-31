@@ -1,0 +1,1357 @@
+{
+  "id": "mangas-animes-v1",
+  "title": "Mangas et animés",
+  "version": 1,
+  "rounds": [
+    {
+      "id": "shonen-80-90",
+      "title": "Shōnen des années 80-90",
+      "questions": [
+        {
+          "id": "s80-001",
+          "prompt": "Quelle technique signature Son Goku lance-t-il dans Dragon Ball ?",
+          "choices": [
+            "Le Kaméhaméha",
+            "Le Rasengan",
+            "Le Hadoken",
+            "Le Galick Gun"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "s80-002",
+          "prompt": "Dans Dragon Ball, que devient un Saiyan à queue qui regarde la pleine lune ?",
+          "choices": [
+            "Un loup-garou",
+            "Un dragon doré",
+            "Un singe géant",
+            "Un Super Saiyan"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "s80-003",
+          "prompt": "Pourquoi les chevaliers d'or des Chevaliers du Zodiaque sont-ils douze ?",
+          "choices": [
+            "Un par dieu de l'Olympe",
+            "Un par mois de l'année",
+            "Un par signe du zodiaque",
+            "Un par travail d'Hercule"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "s80-004",
+          "prompt": "Comment Ken le Survivant vient-il à bout de ses adversaires ?",
+          "choices": [
+            "En maîtrisant le feu et la foudre",
+            "En contrôlant leur esprit",
+            "Avec une épée d'énergie",
+            "En frappant leurs points vitaux"
+          ],
+          "correctIndex": 3,
+          "points": 1
+        },
+        {
+          "id": "s80-005",
+          "prompt": "Quelle énergie intérieure les Chevaliers du Zodiaque font-ils exploser ?",
+          "choices": [
+            "Le chakra",
+            "Le ki",
+            "Le cosmos",
+            "Le nen"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "s80-006",
+          "prompt": "Qu'est-ce qui déclenche la première transformation de Goku en Super Saiyan ?",
+          "choices": [
+            "Sa rage après la mort de Krilin",
+            "Une potion donnée par maître Kaïo",
+            "La vue de la pleine lune",
+            "Un vœu exaucé par Shenron"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "s80-007",
+          "prompt": "Dans Ranma ½, qu'est-ce qui transforme Ranma en fille ?",
+          "choices": [
+            "La lumière de la pleine lune",
+            "Une émotion trop forte",
+            "Le sort d'une sorcière",
+            "Être aspergé d'eau froide"
+          ],
+          "correctIndex": 3,
+          "points": 2
+        },
+        {
+          "id": "s80-008",
+          "prompt": "Dans Dragon Ball, qu'est-ce qui permet souvent de ramener les morts ?",
+          "choices": [
+            "Les Saiyans sont immortels",
+            "Les morts deviennent des esprits",
+            "Le temps peut être remonté",
+            "Un vœu aux boules de cristal"
+          ],
+          "correctIndex": 3,
+          "points": 2
+        },
+        {
+          "id": "s80-009",
+          "prompt": "De quel classique chinois Dragon Ball reprend-il son point de départ ?",
+          "choices": [
+            "L'Art de la guerre",
+            "Le Voyage vers l'Ouest",
+            "Au bord de l'eau",
+            "Les Trois Royaumes"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        },
+        {
+          "id": "s80-010",
+          "prompt": "Dans la saga du Sanctuaire, pourquoi traverser les douze maisons ?",
+          "choices": [
+            "Atteindre le Grand Pope pour sauver Athéna",
+            "Récupérer les armures d'or qu'on a volées",
+            "Libérer Shiryu emprisonné",
+            "Empêcher le réveil d'Hadès"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "s80-011",
+          "prompt": "Quel point commun relie Nicky Larson et Signé Cat's Eyes ?",
+          "choices": [
+            "Le même studio d'animation",
+            "Le même mangaka, Tsukasa Hōjō",
+            "Le même héros à deux âges",
+            "L'une est la suite de l'autre"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        },
+        {
+          "id": "s80-012",
+          "prompt": "Comment un client contacte-t-il Nicky Larson pour une mission ?",
+          "choices": [
+            "En laissant une rose sur sa voiture",
+            "En écrivant XYZ dans une gare",
+            "En appelant une radio pirate",
+            "En allumant un signal lumineux"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "shonen-2000-2020",
+      "title": "Shōnen des années 2000-2020",
+      "questions": [
+        {
+          "id": "s00-001",
+          "prompt": "Quelle créature est scellée dans le corps de Naruto ?",
+          "choices": [
+            "Le grand dragon à huit têtes",
+            "Le renard à neuf queues",
+            "Le loup à deux têtes",
+            "Le serpent blanc géant"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "s00-002",
+          "prompt": "Quel est le rêve de Monkey D. Luffy dans One Piece ?",
+          "choices": [
+            "Devenir amiral de la Marine",
+            "Cartographier le monde entier",
+            "Devenir le roi des pirates",
+            "Retrouver son père disparu"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "s00-003",
+          "prompt": "Que fait le carnet de Death Note ?",
+          "choices": [
+            "Il tue celui dont on écrit le nom",
+            "Il prédit l'avenir de son porteur",
+            "Il exauce un vœu par page",
+            "Il efface les souvenirs des gens"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "s00-004",
+          "prompt": "Dans L'Attaque des Titans, où faut-il frapper un Titan pour le tuer ?",
+          "choices": [
+            "Au cœur",
+            "Entre les yeux",
+            "Aux chevilles",
+            "À la nuque"
+          ],
+          "correctIndex": 3,
+          "points": 1
+        },
+        {
+          "id": "s00-005",
+          "prompt": "Quelle loi fonde l'alchimie dans Fullmetal Alchemist ?",
+          "choices": [
+            "Le pacte de sang",
+            "La transmutation libre",
+            "L'échange équivalent",
+            "Le cercle de lumière"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "s00-006",
+          "prompt": "Dans One Piece, quel prix paie celui qui mange un fruit du démon ?",
+          "choices": [
+            "Il perd la mémoire",
+            "Il ne peut plus dormir",
+            "Il ne peut plus nager",
+            "Il vieillit deux fois plus vite"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "s00-007",
+          "prompt": "Comment Yuji Itadori devient-il l'hôte de Sukuna dans Jujutsu Kaisen ?",
+          "choices": [
+            "En avalant un doigt de Sukuna",
+            "En signant un pacte de sang",
+            "En ouvrant un sceau interdit",
+            "En survivant à sa malédiction"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "s00-008",
+          "prompt": "Dans Demon Slayer, pourquoi Tanjirō chasse-t-il les démons ?",
+          "choices": [
+            "Venger son maître d'armes",
+            "Rendre son humanité à sa sœur",
+            "Devenir le pilier le plus fort",
+            "Retrouver son père disparu"
+          ],
+          "correctIndex": 1,
+          "points": 2
+        },
+        {
+          "id": "s00-009",
+          "prompt": "Pourquoi le héros change-t-il à chaque partie de JoJo's Bizarre Adventure ?",
+          "choices": [
+            "Chaque partie suit un autre Joestar",
+            "Le héros meurt à chaque fin d'arc",
+            "Chaque partie a un autre auteur",
+            "Le héros se réincarne à chaque fois"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "s00-010",
+          "prompt": "Dans Hunter x Hunter, que révèle le test du verre d'eau ?",
+          "choices": [
+            "La puissance de son aura en chiffres",
+            "La durée de vie qu'il lui reste",
+            "Le métier de Hunter qui lui va",
+            "La catégorie de Nen d'une personne"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        },
+        {
+          "id": "s00-011",
+          "prompt": "Qu'a de particulier le pouvoir de Deku, héros de My Hero Academia ?",
+          "choices": [
+            "Il l'a volé à un méchant",
+            "Il est né avec deux Alters différents",
+            "Il vient d'un sérum de l'armée",
+            "Il lui a été transmis par All Might"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        },
+        {
+          "id": "s00-012",
+          "prompt": "Quelle révélation change le sens de L'Attaque des Titans ?",
+          "choices": [
+            "Les Titans viennent d'une autre planète",
+            "Les Titans sont des humains transformés",
+            "Les murs sont des machines vivantes",
+            "Le monde extérieur n'existe plus"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "grand-ecran",
+      "title": "Blockbusters du grand écran",
+      "questions": [
+        {
+          "id": "cin-001",
+          "prompt": "Quel studio, fondé par Miyazaki et Takahata, a produit Mon voisin Totoro ?",
+          "choices": [
+            "Toei Animation",
+            "Kyoto Animation",
+            "Le studio MAPPA",
+            "Le studio Ghibli"
+          ],
+          "correctIndex": 3,
+          "points": 1
+        },
+        {
+          "id": "cin-002",
+          "prompt": "Dans Le Voyage de Chihiro, que deviennent les parents de Chihiro ?",
+          "choices": [
+            "Des statues",
+            "Des cochons",
+            "Des fantômes",
+            "Des grenouilles"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "cin-003",
+          "prompt": "Quel sort frappe Sophie dans Le Château ambulant ?",
+          "choices": [
+            "Elle se change en épouvantail vivant",
+            "Elle perd sa voix",
+            "Elle devient invisible",
+            "Elle devient une vieille femme"
+          ],
+          "correctIndex": 3,
+          "points": 1
+        },
+        {
+          "id": "cin-004",
+          "prompt": "Quel phénomène lie les deux héros de Your Name ?",
+          "choices": [
+            "Ils échangent leurs corps en rêve",
+            "Ils lisent dans les pensées",
+            "Ils voyagent dans le temps ensemble",
+            "Ils partagent les mêmes blessures"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "cin-005",
+          "prompt": "Quel conflit est au cœur de Princesse Mononoké ?",
+          "choices": [
+            "Deux clans de samouraïs rivaux",
+            "Les forges des hommes contre la forêt",
+            "Un empereur contre des paysans rebelles",
+            "Des pirates contre la Marine"
+          ],
+          "correctIndex": 1,
+          "points": 2
+        },
+        {
+          "id": "cin-006",
+          "prompt": "Dans quelle ville, rebâtie après sa destruction, se déroule Akira ?",
+          "choices": [
+            "Néo-Tokyo",
+            "Néo-Osaka",
+            "Mega-City One",
+            "Tokyo-3"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "cin-007",
+          "prompt": "Quel contexte historique sert de cadre au Tombeau des lucioles ?",
+          "choices": [
+            "Le séisme de Kobe en 1995",
+            "L'ère des samouraïs",
+            "Le Japon bombardé de 1945",
+            "La guerre russo-japonaise"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "cin-008",
+          "prompt": "Dans Kiki la petite sorcière, quel service Kiki lance-t-elle en ville ?",
+          "choices": [
+            "Des livraisons à balai",
+            "Une boulangerie magique",
+            "Des potions de soin",
+            "Des prédictions d'avenir"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "cin-009",
+          "prompt": "Pourquoi Nausicaä de la Vallée du vent compte-t-il dans l'histoire de Ghibli ?",
+          "choices": [
+            "Ce fut le tout dernier film de Miyazaki",
+            "Ce fut le premier film en 3D",
+            "Son succès a permis de créer Ghibli",
+            "Il fut tourné aux États-Unis"
+          ],
+          "correctIndex": 2,
+          "points": 3
+        },
+        {
+          "id": "cin-010",
+          "prompt": "Dans Le Voyage de Chihiro, comment Yubaba soumet-elle Chihiro ?",
+          "choices": [
+            "Elle lui vole sa voix",
+            "Elle enferme ses souvenirs",
+            "Elle lui jette un sort d'oubli",
+            "Elle lui prend son nom"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        },
+        {
+          "id": "cin-011",
+          "prompt": "Quelle grande question pose Ghost in the Shell (1995) ?",
+          "choices": [
+            "Le risque d'une guerre nucléaire",
+            "Ce qui reste humain chez un cyborg",
+            "La survie après une invasion",
+            "La place des dieux dans la nature sauvage"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        },
+        {
+          "id": "cin-012",
+          "prompt": "Quel film a détrôné Le Voyage de Chihiro au box-office japonais en 2020 ?",
+          "choices": [
+            "Your Name",
+            "Le Garçon et le Héron",
+            "Demon Slayer : Le Train de l'infini",
+            "One Piece Film Red"
+          ],
+          "correctIndex": 2,
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "vocabulaire",
+      "title": "Le vocabulaire du milieu",
+      "questions": [
+        {
+          "id": "voc-001",
+          "prompt": "Que désigne le mot « mangaka » ?",
+          "choices": [
+            "Un fan de manga",
+            "Un auteur de manga",
+            "Un éditeur de manga",
+            "Une boutique de manga"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "voc-002",
+          "prompt": "Dans quel sens lit-on un manga japonais ?",
+          "choices": [
+            "De droite à gauche",
+            "De gauche à droite",
+            "De bas en haut",
+            "Au choix du lecteur"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "voc-003",
+          "prompt": "Que désigne le mot « seiyū » ?",
+          "choices": [
+            "Un comédien de doublage japonais",
+            "Un dessinateur de décors pour l'animé",
+            "Un compositeur d'animé",
+            "Un traducteur de manga"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "voc-004",
+          "prompt": "Que raconte une histoire de type « isekai » ?",
+          "choices": [
+            "Un lycéen amoureux en secret",
+            "Une équipe de sport au lycée",
+            "Un héros transporté dans un autre monde",
+            "Un détective qui enquête dans le Tokyo moderne"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "voc-005",
+          "prompt": "Qu'est-ce qu'un « tankōbon » ?",
+          "choices": [
+            "Un magazine de prépublication",
+            "Un manga en un seul chapitre",
+            "Un volume relié de chapitres",
+            "Un livre d'illustrations"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "voc-006",
+          "prompt": "Qu'est-ce qu'un OAV ?",
+          "choices": [
+            "Un animé sorti directement en vidéo",
+            "Un animé diffusé uniquement au cinéma",
+            "Un épisode spécial de Noël",
+            "Un animé fait par des fans"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "voc-007",
+          "prompt": "Que signifie « simulcast » pour un animé ?",
+          "choices": [
+            "Un doublage enregistré en direct à l'antenne",
+            "Un animé et son manga sortis ensemble",
+            "Une diffusion sur deux chaînes",
+            "Une diffusion légale peu après le Japon"
+          ],
+          "correctIndex": 3,
+          "points": 2
+        },
+        {
+          "id": "voc-008",
+          "prompt": "Comment se comporte un personnage « tsundere » ?",
+          "choices": [
+            "Doux en apparence, inquiétant en secret",
+            "Toujours joyeux, quoi qu'il arrive",
+            "Froid en apparence, tendre en secret",
+            "Timide au point de ne plus parler"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "voc-009",
+          "prompt": "Shōnen, shōjo, seinen : que désignent d'abord ces mots ?",
+          "choices": [
+            "Le genre de l'histoire",
+            "Le public visé par le magazine",
+            "Le style graphique propre au dessin",
+            "La longueur de la série"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        },
+        {
+          "id": "voc-010",
+          "prompt": "Pourquoi un animé ajoute-t-il des épisodes de remplissage (fillers) ?",
+          "choices": [
+            "Le studio a changé de réalisateur",
+            "Les doubleurs sont en vacances",
+            "La chaîne veut des épisodes plus courts",
+            "L'animé a rattrapé le manga"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        },
+        {
+          "id": "voc-011",
+          "prompt": "Que désigne la prépublication d'un manga au Japon ?",
+          "choices": [
+            "Sa sortie numérique avant la version papier",
+            "Sa parution en chapitres en magazine",
+            "Un tirage limité pour les libraires",
+            "Sa traduction avant la VO"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        },
+        {
+          "id": "voc-012",
+          "prompt": "Qu'est-ce qu'un « light novel », source de nombreux animés ?",
+          "choices": [
+            "Un manga sans aucun texte",
+            "Un manga court et humoristique",
+            "Le scénario d'un animé publié en livre",
+            "Un roman illustré pour ados et jeunes"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "grands-mangakas",
+      "title": "Les grands mangakas",
+      "questions": [
+        {
+          "id": "aut-001",
+          "prompt": "Quel mangaka a créé Dragon Ball ?",
+          "choices": [
+            "Eiichirō Oda",
+            "Masashi Kishimoto",
+            "Rumiko Takahashi",
+            "Akira Toriyama"
+          ],
+          "correctIndex": 3,
+          "points": 1
+        },
+        {
+          "id": "aut-002",
+          "prompt": "Osamu Tezuka, surnommé « le dieu du manga », a créé…",
+          "choices": [
+            "Goldorak",
+            "Albator",
+            "Astro, le petit robot",
+            "Candy"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "aut-003",
+          "prompt": "Quel mangaka a imaginé One Piece ?",
+          "choices": [
+            "Akira Toriyama",
+            "Eiichirō Oda",
+            "Yoshihiro Togashi",
+            "Tite Kubo"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "aut-004",
+          "prompt": "Rumiko Takahashi est l'autrice de…",
+          "choices": [
+            "Sailor Moon",
+            "Ranma ½",
+            "Nana",
+            "Fruits Basket"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "aut-005",
+          "prompt": "Pourquoi Osamu Tezuka est-il appelé « le dieu du manga » ?",
+          "choices": [
+            "Il a posé les codes du manga moderne",
+            "Il a vendu le plus de mangas au monde",
+            "Il a fondé le magazine Shōnen Jump",
+            "Il a inventé le dessin animé"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "aut-006",
+          "prompt": "Berserk, de Kentarō Miura, est un pilier de quel genre ?",
+          "choices": [
+            "Le space opera",
+            "La comédie romantique",
+            "La dark fantasy",
+            "Le récit sportif"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "aut-007",
+          "prompt": "Naoki Urasawa (Monster, 20th Century Boys) est réputé pour…",
+          "choices": [
+            "Ses comédies pour jeunes enfants",
+            "Ses thrillers à suspense pour adultes",
+            "Ses récits de combats de robots géants",
+            "Ses romances de lycée"
+          ],
+          "correctIndex": 1,
+          "points": 2
+        },
+        {
+          "id": "aut-008",
+          "prompt": "Que désigne CLAMP, signature de Card Captor Sakura ?",
+          "choices": [
+            "Un seul mangaka sous un pseudonyme",
+            "Un studio d'animation",
+            "Une maison d'édition",
+            "Un collectif de dessinatrices"
+          ],
+          "correctIndex": 3,
+          "points": 2
+        },
+        {
+          "id": "aut-009",
+          "prompt": "Quel film de Miyazaki est tiré de son propre manga ?",
+          "choices": [
+            "Mon voisin Totoro",
+            "Le Voyage de Chihiro",
+            "Le Château ambulant",
+            "Nausicaä de la Vallée du vent"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        },
+        {
+          "id": "aut-010",
+          "prompt": "Qu'a fait Katsuhiro Ōtomo du film tiré de son manga Akira ?",
+          "choices": [
+            "Il l'a réalisé lui-même",
+            "Il en a refusé les droits",
+            "Il en a écrit seulement la musique",
+            "Il l'a confié au studio Ghibli"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "aut-011",
+          "prompt": "Pour quelle saga de jeux vidéo Akira Toriyama a-t-il dessiné les personnages ?",
+          "choices": [
+            "Dragon Quest",
+            "Final Fantasy",
+            "The Legend of Zelda",
+            "Pokémon"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "aut-012",
+          "prompt": "Quelle formation d'Osamu Tezuka nourrit son manga Black Jack ?",
+          "choices": [
+            "Le droit",
+            "L'architecture",
+            "La médecine",
+            "La biologie marine"
+          ],
+          "correctIndex": 2,
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "fabriquer-un-anime",
+      "title": "Fabriquer un animé",
+      "questions": [
+        {
+          "id": "fab-001",
+          "prompt": "Qu'est-ce que l'« opening » d'un animé ?",
+          "choices": [
+            "Le résumé de l'épisode précédent",
+            "Le générique de début et sa chanson",
+            "La scène cachée après le générique de fin",
+            "Le premier épisode d'une saison"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "fab-002",
+          "prompt": "Quel studio historique a animé Dragon Ball et One Piece ?",
+          "choices": [
+            "Toei Animation",
+            "Le studio Ghibli",
+            "Kyoto Animation",
+            "Madhouse"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "fab-003",
+          "prompt": "Qu'est-ce qu'un storyboard ?",
+          "choices": [
+            "La liste des doubleurs",
+            "Le planning de diffusion",
+            "Le découpage dessiné plan par plan",
+            "Le décor peint qui sert de fond d'écran"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "fab-004",
+          "prompt": "Dans l'animation traditionnelle, qu'est-ce qu'un « cellulo » ?",
+          "choices": [
+            "Une feuille transparente peinte",
+            "Un logiciel de dessin",
+            "Une caméra spéciale pour filmer les dessins",
+            "Un carnet de croquis"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "fab-005",
+          "prompt": "Que dessine un animateur clé (genga) ?",
+          "choices": [
+            "Toutes les images entre deux poses",
+            "Uniquement les décors",
+            "Les poses clés d'un mouvement",
+            "Les storyboards de l'épisode"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "fab-006",
+          "prompt": "Que fait l'animation dite « limitée » des séries TV ?",
+          "choices": [
+            "Moins d'épisodes par saison",
+            "Une diffusion réservée à un public adulte",
+            "Des couleurs limitées au noir et blanc",
+            "Moins de dessins pour réduire les coûts"
+          ],
+          "correctIndex": 3,
+          "points": 2
+        },
+        {
+          "id": "fab-007",
+          "prompt": "Quel studio a animé la saison finale de L'Attaque des Titans ?",
+          "choices": [
+            "Le studio Ghibli",
+            "MAPPA",
+            "Kyoto Animation",
+            "Toei Animation"
+          ],
+          "correctIndex": 1,
+          "points": 2
+        },
+        {
+          "id": "fab-008",
+          "prompt": "Quel studio est réputé pour Violet Evergarden et K-On! ?",
+          "choices": [
+            "Le studio Ghibli",
+            "Toei Animation",
+            "MAPPA",
+            "Kyoto Animation"
+          ],
+          "correctIndex": 3,
+          "points": 2
+        },
+        {
+          "id": "fab-009",
+          "prompt": "Qu'est-ce qu'un « comité de production » au Japon ?",
+          "choices": [
+            "Le jury qui choisit les animés de l'année",
+            "Le syndicat des animateurs",
+            "Des sociétés qui financent l'animé",
+            "Le service de censure télé"
+          ],
+          "correctIndex": 2,
+          "points": 3
+        },
+        {
+          "id": "fab-010",
+          "prompt": "Pourquoi tant de séries animées comptent-elles 12 ou 13 épisodes ?",
+          "choices": [
+            "C'est la loi japonaise",
+            "C'est une saison télé de 3 mois",
+            "C'est un épisode par mois",
+            "C'est le nombre de tomes adaptés"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        },
+        {
+          "id": "fab-011",
+          "prompt": "Quel est le rôle du directeur de l'animation (sakkan) ?",
+          "choices": [
+            "Corriger les dessins des animateurs",
+            "Écrire tout le scénario de chaque épisode",
+            "Diriger les doubleurs",
+            "Composer la musique"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "fab-012",
+          "prompt": "Que désigne le mot « sakuga » chez les fans ?",
+          "choices": [
+            "Un épisode raté, bâclé et mal dessiné",
+            "Un animé adapté d'un jeu vidéo",
+            "Une pause dans la diffusion",
+            "Une scène d'animation remarquable"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "genres-et-recits",
+      "title": "Genres et ressorts narratifs",
+      "questions": [
+        {
+          "id": "gen-001",
+          "prompt": "Qu'est-ce qu'un animé de « mecha » ?",
+          "choices": [
+            "Un récit de robots géants pilotés",
+            "Un récit de cuisine",
+            "Un récit de chevaliers et de châteaux forts",
+            "Un récit d'enquête policière"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "gen-002",
+          "prompt": "Quel est le principe d'un animé de « magical girl » ?",
+          "choices": [
+            "Une sorcière qui tient une école",
+            "Une fée qui exauce des vœux",
+            "Une princesse qui cherche le prince charmant",
+            "Une fille qui se transforme et combat"
+          ],
+          "correctIndex": 3,
+          "points": 1
+        },
+        {
+          "id": "gen-003",
+          "prompt": "Que raconte un animé « slice of life » ?",
+          "choices": [
+            "Une guerre entre galaxies",
+            "La vie quotidienne des personnages",
+            "Un grand tournoi mondial d'arts martiaux",
+            "Une enquête criminelle"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "gen-004",
+          "prompt": "Dans un shōnen de combat, à quoi sert un arc de tournoi ?",
+          "choices": [
+            "Présenter toute la famille et l'enfance du héros",
+            "Faire une pause comique",
+            "Résumer les épisodes passés",
+            "Enchaîner des duels de plus en plus durs"
+          ],
+          "correctIndex": 3,
+          "points": 1
+        },
+        {
+          "id": "gen-005",
+          "prompt": "Que valorise un récit « nekketsu » ?",
+          "choices": [
+            "Ruse, trahison et solitude",
+            "Passion, amitié et dépassement de soi",
+            "Calme, routine et nostalgie du quotidien",
+            "Peur, mystère et survie"
+          ],
+          "correctIndex": 1,
+          "points": 2
+        },
+        {
+          "id": "gen-006",
+          "prompt": "Qu'est-ce qu'un « système de pouvoirs » dans un shōnen ?",
+          "choices": [
+            "Une liste des personnages classés par force",
+            "Un jeu vidéo tiré de la série",
+            "Des règles qui encadrent les pouvoirs",
+            "Des pouvoirs donnés au hasard"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "gen-007",
+          "prompt": "Qu'est-ce qu'un animé de « spokon » ?",
+          "choices": [
+            "Une parodie de films d'horreur",
+            "Un récit sportif d'effort et de courage",
+            "Un récit de pilotes de chasse dans l'espace",
+            "Une romance entre deux sportifs"
+          ],
+          "correctIndex": 1,
+          "points": 2
+        },
+        {
+          "id": "gen-008",
+          "prompt": "Quel monde dépeint le cyberpunk d'Akira ou de Ghost in the Shell ?",
+          "choices": [
+            "Un passé médiéval rempli de magie et de dragons",
+            "Un futur paisible et écologique",
+            "Un futur high-tech et socialement abîmé",
+            "Un monde préhistorique"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "gen-009",
+          "prompt": "Qu'a apporté Mobile Suit Gundam (1979) au genre mecha ?",
+          "choices": [
+            "Des robots traités comme des armes",
+            "Les premiers robots qui parlent",
+            "Des robots qui se combinent entre eux",
+            "Des robots pilotés par des animaux"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "gen-010",
+          "prompt": "Pourquoi Madoka Magica a-t-il marqué le genre magical girl ?",
+          "choices": [
+            "Il en fait une version sombre et tragique",
+            "Il en est la toute première série de l'histoire",
+            "Il met en scène des garçons",
+            "Il se déroule dans l'espace"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "gen-011",
+          "prompt": "Comment Neon Genesis Evangelion a-t-il renouvelé le mecha ?",
+          "choices": [
+            "En supprimant tout combat",
+            "En se passant de robots",
+            "En mettant en scène des robots comiques",
+            "En sondant la psychologie des pilotes"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        },
+        {
+          "id": "gen-012",
+          "prompt": "Que recherche un animé « iyashikei » ?",
+          "choices": [
+            "Faire peur le plus possible",
+            "Enchaîner les combats",
+            "Une ambiance apaisante qui fait du bien",
+            "Choquer par des rebondissements violents"
+          ],
+          "correctIndex": 2,
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "en-france",
+      "title": "Mangas et animés en France",
+      "questions": [
+        {
+          "id": "fra-001",
+          "prompt": "Quel robot géant a lancé la folie des animés en France en 1978 ?",
+          "choices": [
+            "Gundam",
+            "Goldorak",
+            "Mazinger Z",
+            "Evangelion"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "fra-002",
+          "prompt": "Quelle émission de TF1 a diffusé Dragon Ball et Les Chevaliers du Zodiaque ?",
+          "choices": [
+            "L'École des fans",
+            "Les Minikeums",
+            "Le Club Dorothée",
+            "Téléchat"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "fra-003",
+          "prompt": "Quel grand salon parisien célèbre chaque été la culture japonaise ?",
+          "choices": [
+            "Paris Games Week",
+            "Le Salon du livre",
+            "Japan Expo",
+            "Le Mondial de l'auto"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "fra-004",
+          "prompt": "Sous quel titre français Captain Tsubasa a-t-il été diffusé ?",
+          "choices": [
+            "Nicky Larson",
+            "Jeanne et Serge",
+            "Les Attaquants",
+            "Olive et Tom"
+          ],
+          "correctIndex": 3,
+          "points": 1
+        },
+        {
+          "id": "fra-005",
+          "prompt": "Pourquoi les animés du Club Dorothée étaient-ils souvent coupés ?",
+          "choices": [
+            "Ils étaient trop longs pour l'antenne",
+            "Les droits ne couvraient pas tout",
+            "Le doublage n'était pas fini",
+            "Jugés trop violents pour les enfants"
+          ],
+          "correctIndex": 3,
+          "points": 2
+        },
+        {
+          "id": "fra-006",
+          "prompt": "Quel éditeur a publié Akira puis Dragon Ball en France ?",
+          "choices": [
+            "Glénat",
+            "Gallimard",
+            "Dupuis",
+            "Casterman"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "fra-007",
+          "prompt": "Dans quelle émission Goldorak est-il arrivé à la télévision en 1978 ?",
+          "choices": [
+            "Le Club Dorothée",
+            "Les Visiteurs du mercredi",
+            "Récré A2",
+            "Ça cartoon"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "fra-008",
+          "prompt": "Qui a réalisé et joué Nicky Larson dans le film français de 2019 ?",
+          "choices": [
+            "Philippe Lacheau",
+            "Jean Dujardin",
+            "Kev Adams",
+            "Omar Sy"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "fra-009",
+          "prompt": "Quelle femme politique a dénoncé en 1989 les animés du Club Dorothée ?",
+          "choices": [
+            "Ségolène Royal",
+            "Simone Veil",
+            "Édith Cresson",
+            "Christine Boutin"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "fra-010",
+          "prompt": "Premier mangaka Grand Prix d'Angoulême (2015), il est l'auteur de…",
+          "choices": [
+            "One Piece",
+            "Akira",
+            "Dragon Ball",
+            "Naruto"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        },
+        {
+          "id": "fra-011",
+          "prompt": "Pourquoi la VF de Ken le Survivant est-elle devenue culte ?",
+          "choices": [
+            "Ses doubleurs venus du Japon",
+            "Sa diffusion en version intégrale",
+            "Ses chansons traduites en français",
+            "Ses dialogues réécrits en parodie"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        },
+        {
+          "id": "fra-012",
+          "prompt": "Quel dispositif a dopé les ventes de mangas chez les jeunes en 2021 ?",
+          "choices": [
+            "La Carte jeune européenne",
+            "Le Pass Culture",
+            "Le chèque Lire",
+            "Le Pass Navigo"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "manhwa-webtoon",
+      "title": "Manhwa et webtoon",
+      "questions": [
+        {
+          "id": "kor-001",
+          "prompt": "Comment appelle-t-on la bande dessinée coréenne ?",
+          "choices": [
+            "Le manhua",
+            "Le manga",
+            "Le manhwa",
+            "Le komikku"
+          ],
+          "correctIndex": 2,
+          "points": 1
+        },
+        {
+          "id": "kor-002",
+          "prompt": "Comment lit-on un webtoon sur son téléphone ?",
+          "choices": [
+            "En tournant des doubles pages imprimées",
+            "En faisant défiler vers le bas",
+            "En lisant de droite à gauche",
+            "En regardant une vidéo"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "kor-003",
+          "prompt": "Quel webtoon suit Sung Jin-Woo, « le chasseur le plus faible de l'humanité » ?",
+          "choices": [
+            "Solo Leveling",
+            "Tower of God",
+            "The God of High School",
+            "Noblesse"
+          ],
+          "correctIndex": 0,
+          "points": 1
+        },
+        {
+          "id": "kor-004",
+          "prompt": "Comment appelle-t-on la bande dessinée chinoise ?",
+          "choices": [
+            "Le manhwa",
+            "Le manhua",
+            "Le webtoon",
+            "Le gekiga"
+          ],
+          "correctIndex": 1,
+          "points": 1
+        },
+        {
+          "id": "kor-005",
+          "prompt": "Qu'est-ce qui distingue visuellement la plupart des webtoons des mangas ?",
+          "choices": [
+            "Ils sont sans texte",
+            "Ils sont en 3D",
+            "Ils sont en couleur",
+            "Ils sont dessinés à la craie"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "kor-006",
+          "prompt": "Quelle entreprise coréenne a créé la plateforme Webtoon ?",
+          "choices": [
+            "Samsung",
+            "Hyundai",
+            "Naver",
+            "LG"
+          ],
+          "correctIndex": 2,
+          "points": 2
+        },
+        {
+          "id": "kor-007",
+          "prompt": "Dans quel sens se lit un manhwa imprimé ?",
+          "choices": [
+            "De droite à gauche",
+            "De bas en haut",
+            "En colonnes verticales",
+            "De gauche à droite"
+          ],
+          "correctIndex": 3,
+          "points": 2
+        },
+        {
+          "id": "kor-008",
+          "prompt": "Dans Solo Leveling, d'où surgissent les monstres ?",
+          "choices": [
+            "De portails ouverts sur des donjons",
+            "D'une tour qui sort de la mer",
+            "D'un jeu vidéo en ligne devenu bien réel",
+            "D'un laboratoire secret"
+          ],
+          "correctIndex": 0,
+          "points": 2
+        },
+        {
+          "id": "kor-009",
+          "prompt": "Quel studio japonais a adapté Solo Leveling en animé en 2024 ?",
+          "choices": [
+            "A-1 Pictures",
+            "Le studio Ghibli",
+            "Kyoto Animation",
+            "Toei Animation"
+          ],
+          "correctIndex": 0,
+          "points": 3
+        },
+        {
+          "id": "kor-010",
+          "prompt": "Comment une plateforme de webtoons gagne-t-elle souvent de l'argent ?",
+          "choices": [
+            "On paie pour lire la version en couleur",
+            "On paie chaque fois qu'on relit",
+            "On paie pour choisir la fin",
+            "On paie pour lire la suite en avance"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        },
+        {
+          "id": "kor-011",
+          "prompt": "Que vit le héros d'un webtoon de « régression » ?",
+          "choices": [
+            "Il perd peu à peu ses pouvoirs",
+            "Il revit son passé avec ses souvenirs",
+            "Il rajeunit sans s'en souvenir",
+            "Il se réveille dans le corps d'un autre"
+          ],
+          "correctIndex": 1,
+          "points": 3
+        },
+        {
+          "id": "kor-012",
+          "prompt": "Dans Tower of God, pourquoi Bam gravit-il la Tour ?",
+          "choices": [
+            "Pour devenir le roi de toute la Tour",
+            "Pour venger sa famille",
+            "Pour s'enfuir de prison",
+            "Pour retrouver son amie Rachel"
+          ],
+          "correctIndex": 3,
+          "points": 3
+        }
+      ]
+    }
+  ]
+}

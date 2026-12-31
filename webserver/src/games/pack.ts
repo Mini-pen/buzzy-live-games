@@ -49,31 +49,102 @@ async function listJsonPackAbsolutePaths(dir: string): Promise<string[]> {
   return results;
 }
 
-/** * Indexes packs by path relative to `packsDir` without `.json` (e.g. `guess_by_color/quiz_with_images`). */
-export async function scanQuizPacks(packsDir: string): Promise<Map<string, QuizPack>> {
+/**
+ * * Problem found while indexing `games/`: a file that looks like a pack (object with a `rounds`
+ *   array) but fails validation, or two packs sharing the same `id`. Other JSON (sound catalogue…)
+ *   is not a pack and is never reported.
+ */
+export interface DiskPackIssue {
+  kind: "invalid_pack" | "too_large" | "duplicate_id";
+  /** * Path relative to `packsDir`, with `/` separators. */
+  file: string;
+  message: string;
+}
+
+function looksLikeQuizPack(json: unknown): boolean {
+  return (
+    typeof json === "object" &&
+    json !== null &&
+    !Array.isArray(json) &&
+    Array.isArray((json as { rounds?: unknown }).rounds)
+  );
+}
+
+function issueMessage(err: unknown): string {
+  if (err instanceof Error && Array.isArray((err as { issues?: unknown }).issues)) {
+    const issues = (err as unknown as { issues: { path?: unknown[]; message?: string }[] }).issues;
+    return issues
+      .slice(0, 5)
+      .map((i) => `${(i.path ?? []).join(".") || "(racine)"} : ${i.message ?? "invalide"}`)
+      .join(" ; ");
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * * Indexes packs by path relative to `packsDir` without `.json` (e.g. `guess_by_color/quiz_with_images`).
+ *   Invalid packs are still skipped (the server must start), but `onIssue` lets the caller report
+ *   them instead of losing them silently.
+ */
+export async function scanQuizPacks(
+  packsDir: string,
+  onIssue?: (issue: DiskPackIssue) => void,
+): Promise<Map<string, QuizPack>> {
   const paths = await listJsonPackAbsolutePaths(packsDir);
   const out = new Map<string, QuizPack>();
+  const report = (issue: DiskPackIssue): void => onIssue?.(issue);
   await Promise.all(
     paths.map(async (filePath): Promise<void> => {
+      const rel = path.relative(packsDir, filePath).replace(/\\/gu, "/");
+      let byteSize = 0;
       try {
-        let byteSize = 0;
-        try {
-          const st = await stat(filePath);
-          if (!st.isFile()) return;
-          byteSize = st.size;
-        } catch {
-          return;
-        }
-        if (byteSize > MAX_QUIZ_PACK_JSON_BYTES) return;
-
-        const rel = path.relative(packsDir, filePath).replace(/\\/gu, "/");
-        const key = rel.replace(/\.json$/iu, "");
-        const pack = await loadQuizPackPath(filePath);
-        out.set(key, pack);
+        const st = await stat(filePath);
+        if (!st.isFile()) return;
+        byteSize = st.size;
       } catch {
-        /* malformed or non-quiz JSON ignored until explicitly referenced */
+        return;
+      }
+      let json: unknown;
+      try {
+        json = JSON.parse(await readFile(filePath, "utf8"));
+      } catch (err) {
+        report({ kind: "invalid_pack", file: rel, message: `JSON illisible : ${issueMessage(err)}` });
+        return;
+      }
+      // * Sound catalogue, image banks and other non-pack JSON are not packs: never reported.
+      if (!looksLikeQuizPack(json)) return;
+      if (byteSize > MAX_QUIZ_PACK_JSON_BYTES) {
+        report({
+          kind: "too_large",
+          file: rel,
+          message: `${byteSize} octets (max ${MAX_QUIZ_PACK_JSON_BYTES})`,
+        });
+        return;
+      }
+
+      try {
+        const pack = quizPackSchema.parse(json);
+        validatePackInvariants(pack);
+        out.set(rel.replace(/\.json$/iu, ""), pack);
+      } catch (err) {
+        report({ kind: "invalid_pack", file: rel, message: issueMessage(err) });
       }
     }),
   );
+
+  const filesById = new Map<string, string[]>();
+  for (const [key, pack] of out) {
+    filesById.set(pack.id, [...(filesById.get(pack.id) ?? []), `${key}.json`]);
+  }
+  for (const [id, files] of filesById) {
+    if (files.length > 1) {
+      const sorted = [...files].sort((a, b) => a.localeCompare(b));
+      report({
+        kind: "duplicate_id",
+        file: sorted[0] ?? "",
+        message: `id « ${id} » partagé par ${sorted.join(", ")}`,
+      });
+    }
+  }
   return out;
 }
