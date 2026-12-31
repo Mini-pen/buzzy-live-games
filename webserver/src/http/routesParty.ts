@@ -220,6 +220,8 @@ const addManchePackBody = z.object({
   kind: z.literal("pack_quiz"),
   title: z.string().min(1).max(160),
   packBasename: z.string().min(1).max(180),
+  /** * Pack round (category) played by this party manche; defaults to the first one. */
+  packRoundIndex: z.number().int().min(0).max(999).optional(),
   quizMode: z.enum(["speed", "everyone"]).nullable().optional(),
   speedBonusEnabled: z.boolean().optional(),
 });
@@ -267,6 +269,21 @@ const addMancheBody = z.union([
   addMancheDirectVideoBody,
   addMancheTransitionBody,
 ]);
+
+/** * Title and item count of each pack round, so the host can add rounds one by one. */
+export function packRoundSummaries(pack: QuizPack): { title: string; itemCount: number }[] {
+  return pack.rounds.map((round) => {
+    const r = round as {
+      title: string;
+      questions?: unknown[];
+      tracks?: unknown[];
+      slides?: unknown[];
+      items?: unknown[];
+    };
+    const list = r.questions ?? r.tracks ?? r.slides ?? r.items;
+    return { title: r.title, itemCount: list?.length ?? 0 };
+  });
+}
 
 function requireParty(store: PartyStore, id: string) {
   const normalized = id.trim().toLowerCase();
@@ -378,6 +395,7 @@ export async function registerPartyRoutes(
         title: p.title,
         version: p.version,
         roundCount: p.rounds.length,
+        rounds: packRoundSummaries(p),
         source: "disk" as const,
       }));
 
@@ -387,6 +405,7 @@ export async function registerPartyRoutes(
       title: p.title,
       version: p.version,
       roundCount: p.rounds.length,
+      rounds: packRoundSummaries(p),
       source: "imported" as const,
     }));
 
@@ -1310,10 +1329,16 @@ export async function registerPartyRoutes(
 
         if (body.kind === "pack_quiz") {
           const basename = body.packBasename.replace(/\.json$/u, "");
-          if (!allPacks().get(basename)) {
+          const pack = allPacks().get(basename);
+          if (!pack) {
             throw Object.assign(new Error("PACK_NOT_FOUND"), {
               code: "PACK_NOT_FOUND",
             });
+          }
+          // * A party manche plays one pack round: nothing advances to the next one by itself.
+          const packRoundIndex = body.packRoundIndex ?? 0;
+          if (packRoundIndex >= pack.rounds.length) {
+            throw Object.assign(new Error("BAD_ROUND"), { code: "BAD_ROUND" });
           }
           if (isTestPackBasename(basename) && party.enableTestPacks !== true) {
             throw Object.assign(new Error("PACK_NOT_FOUND"), {
@@ -1327,7 +1352,7 @@ export async function registerPartyRoutes(
             iframeUrl: null,
             youtubeEmbedUrl: null,
             directVideoUrl: null,
-            savedRoundIndex: 0,
+            savedRoundIndex: packRoundIndex,
             savedQuestionIndex: 0,
             transitionKind: null,
             transitionDurationMs: null,

@@ -4038,7 +4038,13 @@ function Admin(): JSX.Element {
   const [token, setToken] = useState<string | null>(() => peekAdminBearer(pid));
   const [snap, setSnap] = useState<PartySnapshot | null>(null);
   const [packsList, setPacksList] = useState<
-    Array<{ basename: string; id: string; title: string; roundCount?: number }>
+    Array<{
+      basename: string;
+      id: string;
+      title: string;
+      roundCount?: number;
+      rounds?: Array<{ title: string; itemCount: number }>;
+    }>
   >([]);
   const [err, setErr] = useState<string | null>(null);
   const [hostChat, setHostChat] = useState("");
@@ -4061,6 +4067,8 @@ function Admin(): JSX.Element {
   const [modalQuizMode, setModalQuizMode] = useState<"speed" | "everyone">("everyone");
   const [modalSpeedBonus, setModalSpeedBonus] = useState(false);
   const [modalPackBasename, setModalPackBasename] = useState("");
+  /** * Pack round to add: its index, or `all` = one party manche per pack round. */
+  const [modalPackRound, setModalPackRound] = useState<"all" | number>("all");
   const [modalMancheTitle, setModalMancheTitle] = useState("");
   const [modalSiteUrl, setModalSiteUrl] = useState("");
   const [modalLocalVideoPick, setModalLocalVideoPick] = useState("");
@@ -4370,20 +4378,37 @@ function Admin(): JSX.Element {
       if (addMancheFlavor === "pack") {
         const pkMeta = packsList.find((x) => x.basename === modalPackBasename);
         const titleDraft = modalMancheTitle.trim();
-        const title =
-          titleDraft.length > 0
-            ? titleDraft
-            : (pkMeta?.title ?? "").trim().length > 0
-              ? (pkMeta?.title ?? "").trim()
-              : modalPackBasename;
-        const p = await callHostSnapshot(`${hostBasePath}/host/manche/add`, "POST", {
-          kind: "pack_quiz",
-          title,
-          packBasename: modalPackBasename,
-          quizMode: modalQuizMode,
-          speedBonusEnabled: modalQuizMode === "everyone" && modalSpeedBonus,
-        });
-        setSnap(p);
+        const packTitle =
+          (pkMeta?.title ?? "").trim().length > 0 ? (pkMeta?.title ?? "").trim() : modalPackBasename;
+        const packRounds = pkMeta?.rounds ?? [];
+        // * One party manche plays one pack round, so a multi-round pack is added round by round.
+        const roundIndexes =
+          packRounds.length <= 1
+            ? [0]
+            : modalPackRound === "all"
+              ? packRounds.map((_, index) => index)
+              : [Math.min(modalPackRound, packRounds.length - 1)];
+        let last: PartySnapshot | null = null;
+        for (const packRoundIndex of roundIndexes) {
+          const roundTitle = (packRounds[packRoundIndex]?.title ?? "").trim();
+          const title =
+            packRounds.length <= 1 || roundTitle === ""
+              ? titleDraft.length > 0
+                ? titleDraft
+                : packTitle
+              : titleDraft.length > 0
+                ? `${titleDraft} · ${roundTitle}`
+                : roundTitle;
+          last = await callHostSnapshot(`${hostBasePath}/host/manche/add`, "POST", {
+            kind: "pack_quiz",
+            title: title.slice(0, 160),
+            packBasename: modalPackBasename,
+            packRoundIndex,
+            quizMode: modalQuizMode,
+            speedBonusEnabled: modalQuizMode === "everyone" && modalSpeedBonus,
+          });
+        }
+        if (last !== null) setSnap(last);
       } else if (addMancheFlavor === "youtube") {
         const title = modalMancheTitle.trim();
         if (title === "") {
@@ -4426,7 +4451,10 @@ function Admin(): JSX.Element {
     modalLocalVideoPick,
     modalMancheTitle,
     modalPackBasename,
+    modalPackRound,
+    modalQuizMode,
     modalSiteUrl,
+    modalSpeedBonus,
     packsList,
   ]);
 
@@ -5657,7 +5685,10 @@ function Admin(): JSX.Element {
                           ? modalPackBasename
                           : packsList[0]?.basename ?? ""
                       }
-                      onChange={(ev2) => setModalPackBasename(ev2.target.value)}
+                      onChange={(ev2) => {
+                        setModalPackBasename(ev2.target.value);
+                        setModalPackRound("all");
+                      }}
                     >
                       {packsList.map((pk) => (
                         <option key={pk.basename} value={pk.basename}>
@@ -5666,6 +5697,36 @@ function Admin(): JSX.Element {
                       ))}
                     </select>
                   </label>
+                  {(() => {
+                    const pk =
+                      packsList.find((p2) => p2.basename === modalPackBasename) ?? packsList[0];
+                    const rounds = pk?.rounds ?? [];
+                    if (rounds.length <= 1) return null;
+                    return (
+                      <label style={{ display: "block", marginBottom: 10 }}>
+                        Manche du pack
+                        <select
+                          aria-label="Manche du pack"
+                          style={{ display: "block", width: "100%", marginTop: 6 }}
+                          value={modalPackRound === "all" ? "all" : String(modalPackRound)}
+                          onChange={(event) =>
+                            setModalPackRound(
+                              event.target.value === "all" ? "all" : Number(event.target.value),
+                            )
+                          }
+                        >
+                          <option value="all">
+                            Toutes ({rounds.length} manches ajoutées séparément)
+                          </option>
+                          {rounds.map((round, index) => (
+                            <option key={index} value={String(index)}>
+                              {index + 1}. {round.title} ({round.itemCount})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })()}
                   <label style={{ display: "block", marginBottom: 8 }}>
                     Mode QCM
                     <select
