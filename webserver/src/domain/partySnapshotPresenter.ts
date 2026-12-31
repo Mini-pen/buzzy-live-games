@@ -1,3 +1,4 @@
+import { gameKindOfManche, type MancheGameKind } from "./mancheGameKind.js";
 import type { PackRound, QuizPack } from "../games/pack.js";
 import {
   isAudioBlindRound,
@@ -339,6 +340,13 @@ function deriveReadyHold(party: Party, pack: QuizPack): PartyGameBoardReadyHold 
 }
 
 /** * Assembles REST/socket snapshots with playable surfaces (`gameBoard`). */
+/** * Game type of the manche being played (for the player tutorial and its « ? » button). */
+function activeGameKindOf(party: Party, packs: Map<string, QuizPack>): MancheGameKind | null {
+  if (party.state !== "round_active" || party.activeMancheId === null) return null;
+  const item = party.mancheScript.find((m) => m.id === party.activeMancheId);
+  return item === undefined ? null : gameKindOfManche(item, packs);
+}
+
 export function partySnapshotWithGame(
   party: Party,
   packs: Map<string, QuizPack>,
@@ -415,6 +423,9 @@ export function partySnapshotWithGame(
     gameBoard,
     enableFamilyAvatars: party.enableFamilyAvatars === true,
     enableTestPacks: party.enableTestPacks === true,
+    mancheScript: base.mancheScript.map((item) => ({ ...item, gameKind: gameKindOfManche(item, packs) })),
+    tutorialsEnabled: party.enableTutorials !== false,
+    activeGameKind: activeGameKindOf(party, packs),
     quizAnswerMode,
     speedBonusEnabled: resolveSpeedBonusEnabled(party),
     quizHandPlayerId: party.quizHandPlayerId ?? null,

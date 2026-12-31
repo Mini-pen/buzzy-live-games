@@ -1,3 +1,4 @@
+import { gameKindOfManche } from "./mancheGameKind.js";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 
 import { nanoid } from "nanoid";
@@ -71,6 +72,8 @@ export interface CreatePartyOpts {
   allowTeamChange: boolean;
   /** * Player resume across visits (see `Party.allowPlayerResume`). Off when omitted. */
   allowPlayerResume?: boolean;
+  /** * Tutorials at manche start. On when omitted (previous behaviour). */
+  enableTutorials?: boolean;
   /** * Initial next-question pause. Omitted values use the default (5 s). */
   nextQuestionCountdownSec?: number;
   enableTestPacks?: boolean;
@@ -298,6 +301,7 @@ export class PartyStore {
       allowRename: opts.allowRename,
       allowTeamChange: opts.allowTeamChange,
       allowPlayerResume: opts.allowPlayerResume === true,
+      enableTutorials: opts.enableTutorials !== false,
       players: new Map(),
       buzzOrder: [],
       buzzQuizGuess: new Map(),
@@ -1694,18 +1698,8 @@ export class PartyStore {
     manche: MancheCatalogItem,
     packs: Map<string, QuizPack>,
   ): string | null {
-    if (manche.kind !== "pack_quiz" || manche.packBasename === null) return null;
-    const pack = packs.get(manche.packBasename);
-    if (!pack || pack.rounds.length === 0) return null;
-    const firstRound = pack.rounds[manche.savedRoundIndex] ?? pack.rounds[0];
-    if (!firstRound) return null;
-    if (isQuizRound(firstRound)) return "quiz";
-    if (isAudioBlindRound(firstRound)) return "audio_blind";
-    if (isProgressiveGuessRound(firstRound)) return "progressive_guess";
-    if (isImageBuzzRound(firstRound)) return "image_buzz";
-    if (isFreeBuzzRound(firstRound)) return "free_buzz";
-    if (isVideoRound(firstRound)) return "video";
-    return null;
+    // * QCM tutorials depend on the manche's answer mode (speed / everyone / classic).
+    return gameKindOfManche(manche, packs);
   }
 
   hostLaunchManche(
@@ -1740,6 +1734,7 @@ export class PartyStore {
     
     const gameKind = this.inferGameKindFromManche(picked, packs);
     const shouldShowTutorial =
+      party.enableTutorials !== false &&
       mode !== "autonomous" &&
       !skipIntro &&
       gameKind !== null &&

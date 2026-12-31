@@ -95,11 +95,11 @@ describe("manche de partie · choix de la manche du pack", () => {
   it("/api/packs liste les manches de chaque pack", async () => {
     await withApp(async (app) => {
       const res = await app.inject({ method: "GET", url: "/api/packs" });
-      const listed = res.json<{ packs: { id: string; rounds: { title: string; itemCount: number }[] }[] }>();
+      const listed = res.json<{ packs: { id: string; rounds: unknown[] }[] }>();
       expect(listed.packs.find((p) => p.id === pack.id)?.rounds).toEqual([
-        { title: "Première", itemCount: 2 },
-        { title: "Deuxième", itemCount: 1 },
-        { title: "Troisième", itemCount: 3 },
+        { title: "Première", itemCount: 2, gameKind: "quiz" },
+        { title: "Deuxième", itemCount: 1, gameKind: "quiz" },
+        { title: "Troisième", itemCount: 3, gameKind: "quiz" },
       ]);
     });
   });

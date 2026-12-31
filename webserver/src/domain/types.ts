@@ -1,4 +1,5 @@
 import type { ManchePodium } from "./manchePodium.js";
+import type { MancheGameKind } from "./mancheGameKind.js";
 
 /** * Lifecycle of a party from the server's perspective. */
 export type PartyState = "lobby" | "round_active" | "between_rounds" | "ended";
@@ -143,6 +144,8 @@ export interface Party {
    *   offers « Reprendre la partie en tant que … ». Chosen at party creation.
    */
   allowPlayerResume?: boolean;
+  /** * Tutorials at manche start (players and broadcast). Omitted means on, as before. */
+  enableTutorials?: boolean;
   players: Map<string, Player>;
   /** * Player IDs in buzz order during an active buzz window. */
   buzzOrder: string[];
@@ -480,7 +483,12 @@ export interface PartyPublicSnapshot {
   currentQuestionIndex: number | null;
   /** * Non-null during `round_active` when content resolves. */
   gameBoard: PartyGameBoardSurface | null;
-  mancheScript: MancheCatalogItem[];
+  /** * Each entry also carries the game type of the pack round it plays (icons, tutorials). */
+  mancheScript: Array<MancheCatalogItem & { gameKind?: MancheGameKind | null }>;
+  /** * Party option: tutorial at the start of each new manche type. */
+  tutorialsEnabled?: boolean;
+  /** * Game type of the manche being played, null outside a manche. */
+  activeGameKind?: MancheGameKind | null;
   activeMancheId: string | null;
   /**
    * * When true during `audio_blind`, clients receive `audioUrl` and may use native audio controls ;

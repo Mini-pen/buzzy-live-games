@@ -34,6 +34,12 @@ import {
   rememberPlayerToken,
   resumablePlayerName,
 } from "../../src/domain/playerResumeStorage";
+import { GAME_KIND_META, mancheMeta } from "../../src/domain/mancheGameKind";
+import {
+  markTutorialSeen,
+  readSeenTutorials,
+  shouldAutoOpenTutorial,
+} from "../../src/domain/tutorialSeen";
 import {
   BROADCAST_POINT_MODAL_CLOSE_MS,
   isPointModalVisible,
@@ -204,6 +210,8 @@ interface MancheCatalogItemView {
   launchMode: "normal" | "autonomous" | null;
   broadcastViewMode?: BroadcastViewMode | null;
   quizMode?: "speed" | "everyone" | null;
+  /** * Game type of the pack round this manche plays (icon, tutorial). */
+  gameKind?: string | null;
   speedBonusEnabled?: boolean;
 }
 
@@ -215,8 +223,14 @@ interface PartySnapshot {
   buzzWindowOpen: boolean;
   allowRename: boolean;
   allowTeamChange: boolean;
+  /** * Server time of the last change (ms). */
+  updatedAt?: number;
   /** * Party option: the player token survives closing the tab, the join page offers to resume. */
   allowPlayerResume?: boolean;
+  /** * Party option: tutorial at the start of each new manche type. */
+  tutorialsEnabled?: boolean;
+  /** * Game type of the manche being played, null outside a manche. */
+  activeGameKind?: string | null;
   maxTeams: number | null;
   closedAfterStart: boolean;
   hasStartedRound: boolean;
@@ -351,21 +365,6 @@ function groupCatalogSoundsForJoin(
 }
 
 /** * Compact label for animateur lists. */
-function mancheKindShort(kind: MancheCatalogItemView["kind"]): string {
-  switch (kind) {
-    case "pack_quiz":
-      return "Quiz";
-    case "iframe":
-      return "Page";
-    case "youtube":
-      return "YouTube";
-    case "direct_video":
-      return "Vidéo";
-    default:
-      return kind;
-  }
-}
-
 function CountdownDisplay(props: {
   countdownStartedAt: number;
   durationSec: number;
@@ -955,6 +954,35 @@ type PartySnapLoadOutcome =
   | { kind: "http_error"; status: number; body: string };
 
 /** * Loads a party snapshot ; optional Bearer unlocks fields reserved for authenticated host. */
+/**
+ * * Newest of two snapshots (`updatedAt`): a refetch after a socket (re)connect must not
+ *   overwrite a fresher patch that arrived meanwhile.
+ */
+function newestSnapshot(prev: PartySnapshot | null, next: PartySnapshot): PartySnapshot {
+  if (prev === null || typeof prev.updatedAt !== "number" || typeof next.updatedAt !== "number") {
+    return next;
+  }
+  return next.updatedAt >= prev.updatedAt ? next : prev;
+}
+
+/**
+ * * The server sends nothing when a socket joins its room: anything that changed between the
+ *   first page load and the connection, or while the phone slept / the network dropped, would be
+ *   missed until the next change. So every (re)connect reloads the current state.
+ */
+function refreshSnapshotOnConnect(
+  socket: Socket,
+  partyId: string,
+  bearer: string | undefined,
+  apply: (snapshot: PartySnapshot) => void,
+): void {
+  socket.on("connect", () => {
+    void loadPartySnapshot(partyId, { bearer }).then((outcome) => {
+      if (outcome.kind === "ok") apply(outcome.snapshot);
+    });
+  });
+}
+
 async function loadPartySnapshot(
   partyId: string,
   opts?: { bearer?: string | undefined; signal?: AbortSignal | undefined },
@@ -2073,26 +2101,37 @@ interface GameTutorial {
   slides: TutorialSlide[];
 }
 
-const BROADCAST_TUTORIAL_CLOSED_PREFIX = "partygames:broadcastTutorialClosed:";
+/** * Game types that have a tutorial (every type has one, see tutorialSeen.test.ts). */
+const TUTORIAL_KINDS: ReadonlySet<string> = new Set(Object.keys(GAME_KIND_META));
 
-function broadcastTutorialClosedKey(partyId: string): string {
-  return `${BROADCAST_TUTORIAL_CLOSED_PREFIX}${partyId.trim().toLowerCase()}`;
-}
-
-function isBroadcastTutorialClosed(partyId: string): boolean {
-  try {
-    return window.localStorage.getItem(broadcastTutorialClosedKey(partyId)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function rememberBroadcastTutorialClosed(partyId: string): void {
-  try {
-    window.localStorage.setItem(broadcastTutorialClosedKey(partyId), "1");
-  } catch {
-    /* * Private mode can reject storage. The overlay still closes for this view. */
-  }
+/** * Discreet « ? » that reopens the tutorial of the manche being played. */
+function TutorialHelpButton(props: { onOpen: () => void; bottom?: number }): JSX.Element {
+  return (
+    <button
+      type="button"
+      className="bz-tutorial-help"
+      aria-label="Revoir les règles de cette manche"
+      title="Revoir les règles de cette manche"
+      onClick={props.onOpen}
+      style={{
+        position: "fixed",
+        right: 12,
+        bottom: props.bottom ?? 12,
+        width: 34,
+        height: 34,
+        minWidth: 34,
+        padding: 0,
+        borderRadius: "50%",
+        fontSize: 18,
+        fontWeight: 800,
+        lineHeight: 1,
+        opacity: 0.6,
+        zIndex: 40,
+      }}
+    >
+      ?
+    </button>
+  );
 }
 
 /**
@@ -2112,9 +2151,10 @@ function TutorialOverlay(props: {
   const dismiss = props.onDismiss ?? props.onClose;
 
   useEffect(() => {
-    void fetchJson<{ tutorials: Record<string, GameTutorial> }>("/api/tutorials")
+    void fetchJson<{ tutorials?: Record<string, GameTutorial> }>("/api/tutorials")
       .then((data) => {
-        setTutorials(data.tutorials);
+        // * A missing or malformed list must not take the whole screen down: no slides = closes.
+        setTutorials(typeof data.tutorials === "object" && data.tutorials !== null ? data.tutorials : {});
         setLoading(false);
       })
       .catch(() => {
@@ -2784,6 +2824,7 @@ function Create(): JSX.Element {
   const [allowTeamChange, setAllowTeamChange] = useState(true);
   // INCERTAIN: Jarvis, 2026-12-31, reprise de partie joueur cochée par défaut à la création, à confirmer par Minipen
   const [allowPlayerResume, setAllowPlayerResume] = useState(true);
+  const [enableTutorials, setEnableTutorials] = useState(true);
   const [nextQuestionCountdownSec, setNextQuestionCountdownSec] = useState(5);
   const [err, setErr] = useState<string | null>(null);
 
@@ -2800,6 +2841,7 @@ function Create(): JSX.Element {
         allowRename,
         allowTeamChange,
         allowPlayerResume,
+        enableTutorials,
         nextQuestionCountdownSec,
         enableTestPacks: readSecretFlag(SECRET_TEST_PACKS_KEY),
         enableFamilyAvatars: readSecretFlag(SECRET_FAMILY_AVATARS_KEY),
@@ -2879,6 +2921,15 @@ function Create(): JSX.Element {
           rescanné) est reconnu sur son appareil et peut reprendre avec son pseudo
         </label>
         <label>
+          <input
+            type="checkbox"
+            checked={enableTutorials}
+            onChange={(e) => setEnableTutorials(e.target.checked)}
+          />{" "}
+          Tutos : règles du jeu en une ou deux pages au début de chaque nouveau type de manche
+          (diffusion et joueurs, une seule fois par joueur ; bouton « ? » pour les revoir)
+        </label>
+        <label>
           Délai avant la question suivante (0–30 secondes, 0 = aucun)
           <input
             type="number"
@@ -2926,6 +2977,27 @@ function Play(): JSX.Element {
   const [tutorialGameKind, setTutorialGameKind] = useState<string | null>(null);
   const [tutorialCanSkip, setTutorialCanSkip] = useState(false);
   const [readyLoading, setReadyLoading] = useState(false);
+  const snapTutorialEnabled = snap?.tutorialsEnabled;
+  const snapActiveGameKind = snap?.activeGameKind ?? null;
+  /**
+   * * Start of a manche (or a late join during one): open its tutorial once per type and party
+   *   on this device. Closing it marks it seen; the « ? » button reopens it.
+   */
+  useEffect(() => {
+    if (tutorialGameKind !== null) return;
+    const seen = readSeenTutorials(persistentBucket(), "player", pid);
+    if (
+      shouldAutoOpenTutorial({
+        tutorialsEnabled: snapTutorialEnabled,
+        activeGameKind: snapActiveGameKind,
+        seen,
+        available: TUTORIAL_KINDS,
+      })
+    ) {
+      setTutorialGameKind(snapActiveGameKind);
+      setTutorialCanSkip(true);
+    }
+  }, [pid, snapTutorialEnabled, snapActiveGameKind, tutorialGameKind]);
   const [clockSync, setClockSync] = useState<ClientClockSync | null>(null);
   const [buzzPending, setBuzzPending] = useState(false);
   const buzzLock = useRef(false);
@@ -2963,7 +3035,8 @@ function Play(): JSX.Element {
       auth: { partyId: pid, bearer: jwt, role: "player" },
     });
 
-    const onSnap = (p: PartySnapshot) => setSnap(p);
+    const onSnap = (p: PartySnapshot) => setSnap((prev) => newestSnapshot(prev, p));
+    refreshSnapshotOnConnect(s, pid, undefined, onSnap);
     const onTerminated = (): void => {
       purgePlayerSessionForPartyRouteId(pid);
       s.disconnect();
@@ -3012,10 +3085,11 @@ function Play(): JSX.Element {
       setQuizAutoToast(payload.correct ? "good" : "bad");
     };
     const onTutorial = (payload: { gameKind?: string; canSkip?: boolean }): void => {
-      if (typeof payload.gameKind === "string") {
-        setTutorialGameKind(payload.gameKind);
-        setTutorialCanSkip(payload.canSkip === true);
-      }
+      if (typeof payload.gameKind !== "string") return;
+      // * Already seen in this party on this device: the « ? » button still reopens it.
+      if (readSeenTutorials(persistentBucket(), "player", pid).has(payload.gameKind)) return;
+      setTutorialGameKind(payload.gameKind);
+      setTutorialCanSkip(payload.canSkip === true);
     };
     s.on("party:patch", onSnap);
     s.on("party:terminated", onTerminated);
@@ -3396,6 +3470,34 @@ function Play(): JSX.Element {
     </>
   );
 
+  /**
+   * * Tutorial overlay and its « ? » button. Rendered by every player layout: during a manche the
+   *   phone stage replaces the lobby page, and the tutorial used to exist only in the lobby page.
+   */
+  const tutorialLayer = (
+    <>
+      {tutorialGameKind !== null ? (
+        <TutorialOverlay
+          gameKind={tutorialGameKind}
+          canSkip={tutorialCanSkip}
+          onClose={() => {
+            markTutorialSeen(persistentBucket(), "player", pid, tutorialGameKind);
+            setTutorialGameKind(null);
+          }}
+        />
+      ) : null}
+      {typeof snap.activeGameKind === "string" && tutorialGameKind === null ? (
+        <TutorialHelpButton
+          bottom={phoneStage ? 12 : 76}
+          onOpen={() => {
+            setTutorialGameKind(snap.activeGameKind ?? null);
+            setTutorialCanSkip(true);
+          }}
+        />
+      ) : null}
+    </>
+  );
+
   if (phoneStage && snap.manchePodium != null) {
     return (
       <div className="bz-app bz-play-screen">
@@ -3405,6 +3507,7 @@ function Play(): JSX.Element {
         </header>
         {livePausedAt !== null ? <p className="bz-live-pause">Pause</p> : null}
         <ManchePodiumView podium={snap.manchePodium} surface="phone" playerId={myId} />
+        {tutorialLayer}
       </div>
     );
   }
@@ -3416,6 +3519,7 @@ function Play(): JSX.Element {
     const resultOn = quiz !== null && quiz.choiceCounts != null;
     const intermission = snap.quizIntermission ?? null;
     return (
+      <>
       <PlayFrame
         mode="live"
         kicker={
@@ -3461,6 +3565,8 @@ function Play(): JSX.Element {
           ) : undefined
         }
       />
+      {tutorialLayer}
+      </>
     );
   }
 
@@ -3615,13 +3721,7 @@ function Play(): JSX.Element {
           {quizAutoToast === "good" ? "Bonne réponse" : "Mauvaise réponse"}
         </div>
       ) : null}
-      {tutorialGameKind !== null ? (
-        <TutorialOverlay
-          gameKind={tutorialGameKind}
-          canSkip={tutorialCanSkip}
-          onClose={() => setTutorialGameKind(null)}
-        />
-      ) : null}
+      {tutorialLayer}
       <PlayerScoreDock snap={snap} partyId={pid} me={rowMe} />
     </Shell>
   );
@@ -4201,7 +4301,7 @@ function Admin(): JSX.Element {
       id: string;
       title: string;
       roundCount?: number;
-      rounds?: Array<{ title: string; itemCount: number }>;
+      rounds?: Array<{ title: string; itemCount: number; gameKind?: string | null }>;
     }>
   >([]);
   const [err, setErr] = useState<string | null>(null);
@@ -4351,7 +4451,8 @@ function Admin(): JSX.Element {
       transports: ["websocket", "polling"],
       auth: { partyId: pid, bearer, role: "admin" },
     });
-    const onSnap = (p: PartySnapshot) => setSnap(p);
+    const onSnap = (p: PartySnapshot) => setSnap((prev) => newestSnapshot(prev, p));
+    refreshSnapshotOnConnect(s, pid, bearer, onSnap);
     const onBuzzFx = (payload: { url: string }) => {
       playSfxUrl(payload.url);
     };
@@ -5478,9 +5579,16 @@ function Admin(): JSX.Element {
                       className={playing ? "bz-manche-row bz-manche-row--playing" : "bz-manche-row"}
                     >
                       <span className="bz-manche-row-title">
+                        <span
+                          className="bz-manche-row-icon"
+                          aria-hidden="true"
+                          style={{ marginRight: 6 }}
+                        >
+                          {mancheMeta(mancheRow.kind, mancheRow.gameKind).icon}
+                        </span>
                         <strong>{mancheRow.title}</strong>
                         <span className="bz-manche-row-kind bz-muted">
-                          ({mancheKindShort(mancheRow.kind)})
+                          ({mancheMeta(mancheRow.kind, mancheRow.gameKind).label})
                         </span>
                         {mancheRow.launchMode !== null ? (
                           <span
@@ -5915,7 +6023,8 @@ function Admin(): JSX.Element {
                           </option>
                           {rounds.map((round, index) => (
                             <option key={index} value={String(index)}>
-                              {index + 1}. {round.title} ({round.itemCount})
+                              {mancheMeta("pack_quiz", round.gameKind).icon} {index + 1}. {round.title} (
+                              {round.itemCount})
                             </option>
                           ))}
                         </select>
@@ -6459,16 +6568,17 @@ function Broadcast(): JSX.Element {
 
     const onSnap = (p: PartySnapshot): void => {
       if (!cancelled) {
-        setSnap(p);
+        setSnap((prev) => newestSnapshot(prev, p));
         setErr(null);
       }
     };
+    refreshSnapshotOnConnect(s, pid, undefined, onSnap);
     const onAnswerFx = (payload: { url: string }): void => {
       playSfxUrl(payload.url);
     };
     const onTutorial = (payload: { gameKind?: string; canSkip?: boolean }): void => {
       if (cancelled || typeof payload.gameKind !== "string") return;
-      if (isBroadcastTutorialClosed(pid)) return;
+      if (readSeenTutorials(persistentBucket(), "broadcast", pid).has(payload.gameKind)) return;
       setTutorialGameKind(payload.gameKind);
       setTutorialCanSkip(payload.canSkip === true);
     };
@@ -6517,14 +6627,21 @@ function Broadcast(): JSX.Element {
           : {
               gameKind: tutorialGameKind,
               canSkip: tutorialCanSkip,
-              onClose: () => setTutorialGameKind(null),
-              onDismiss: () => {
-                rememberBroadcastTutorialClosed(pid);
+              onClose: () => {
+                markTutorialSeen(persistentBucket(), "broadcast", pid, tutorialGameKind);
                 setTutorialGameKind(null);
               },
             }
       }
     />
+    {typeof snap.activeGameKind === "string" && tutorialGameKind === null ? (
+      <TutorialHelpButton
+        onOpen={() => {
+          setTutorialGameKind(snap.activeGameKind ?? null);
+          setTutorialCanSkip(true);
+        }}
+      />
+    ) : null}
     </VisibleErrorBoundary>
   );
 }

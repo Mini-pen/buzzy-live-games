@@ -1601,11 +1601,13 @@ describe("normal launch", () => {
     expect(document.querySelector(".bz-launch-overlay")).toBeNull();
   });
 
-  it("closes the broadcast tutorial from Compris, Escape, the cross, or the backdrop, once per party", async () => {
+  // * Since 2026-12-31 (Jarvis): « seen » is kept per game type, not for the whole party, so a
+  //   closed QCM tutorial does not silence the tutorial of the next manche type.
+  it("closes the broadcast tutorial from Compris, Escape, the cross, or the backdrop, once per type and party", async () => {
     beginClock();
     const playing = launchNormalQuiz(2);
     const id = playing.party.id.toLowerCase();
-    const storageKey = `partygames:broadcastTutorialClosed:${id}`;
+    const storageKey = `partygames:tutoSeen:broadcast:${id}`;
     localStorage.removeItem(storageKey);
     const broadcast = await show(`/party/${id}/broadcast`, playing.snaps);
     const tutorials = {
@@ -1656,7 +1658,7 @@ describe("normal launch", () => {
     });
     await flush();
     expect(broadcast.textContent).not.toContain("Bienvenue au Quiz !");
-    expect(localStorage.getItem(storageKey)).toBe("1");
+    expect(JSON.parse(localStorage.getItem(storageKey) ?? "[]")).toEqual(["quiz"]);
     await openTutorial();
     expect(broadcast.textContent).not.toContain("Bienvenue au Quiz !");
 
@@ -1669,7 +1671,7 @@ describe("normal launch", () => {
     });
     await flush();
     expect(broadcast.textContent).not.toContain("Bienvenue au Quiz !");
-    expect(localStorage.getItem(storageKey)).toBe("1");
+    expect(JSON.parse(localStorage.getItem(storageKey) ?? "[]")).toEqual(["quiz"]);
 
     localStorage.removeItem(storageKey);
     await openTutorial();
@@ -1679,6 +1681,6 @@ describe("normal launch", () => {
     });
     await flush();
     expect(broadcast.textContent).not.toContain("Bienvenue au Quiz !");
-    expect(localStorage.getItem(storageKey)).toBe("1");
+    expect(JSON.parse(localStorage.getItem(storageKey) ?? "[]")).toEqual(["quiz"]);
   });
 });

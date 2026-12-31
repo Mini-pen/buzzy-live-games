@@ -2,10 +2,13 @@ import { describe, it, expect } from "vitest";
 import { GAME_TUTORIALS } from "./tutorials.js";
 
 describe("GAME_TUTORIALS", () => {
-  it("provides tutorials for exactly six game kinds", () => {
+  // * Eight since 2026-12-31: the QCM has one tutorial per answer mode (rules differ).
+  it("provides tutorials for exactly eight game kinds", () => {
     const kinds = Object.keys(GAME_TUTORIALS);
-    expect(kinds).toHaveLength(6);
+    expect(kinds).toHaveLength(8);
     expect(kinds).toContain("quiz");
+    expect(kinds).toContain("quiz_speed");
+    expect(kinds).toContain("quiz_everyone");
     expect(kinds).toContain("audio_blind");
     expect(kinds).toContain("progressive_guess");
     expect(kinds).toContain("image_buzz");

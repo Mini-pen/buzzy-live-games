@@ -29,6 +29,43 @@ export const GAME_TUTORIALS: Record<string, GameTutorial> = {
       },
     ],
   },
+  // * Rules from cahier-des-charges §4.9 (decided by Minipen, 23/12/2026) and the scoring code.
+  quiz_speed: {
+    gameKind: "quiz_speed",
+    title: "QCM · Rapidité",
+    slides: [
+      {
+        title: "Le plus rapide prend la main !",
+        description:
+          "Les réponses s'affichent, mais restent verrouillées. Buzze pour prendre la main : seul le joueur qui a la main choisit sa réponse.",
+        icon: "⚡",
+      },
+      {
+        title: "Comment jouer ?",
+        description:
+          "1. Buzze dès que tu penses savoir\n2. Quand tu as la main, choisis ta réponse et valide\n3. Bonne réponse : tu gagnes les points de la question\n4. Mauvaise réponse : tu ne peux plus jouer cette question, la main passe au suivant de la file",
+        icon: "🎯",
+      },
+    ],
+  },
+  quiz_everyone: {
+    gameKind: "quiz_everyone",
+    title: "QCM · Tout le monde répond",
+    slides: [
+      {
+        title: "Tout le monde répond !",
+        description:
+          "Chacun choisit sa réponse sur son téléphone, en même temps que les autres. Une seule validation par question.",
+        icon: "🙋",
+      },
+      {
+        title: "Comment jouer ?",
+        description:
+          "1. Touche une proposition\n2. Appuie sur le bouton pour valider\n3. Chaque bonne réponse gagne les points de la question\n4. Si le bonus de rapidité est activé : +1 point au premier qui valide la bonne réponse",
+        icon: "✅",
+      },
+    ],
+  },
   audio_blind: {
     gameKind: "audio_blind",
     title: "Blind Test Audio",

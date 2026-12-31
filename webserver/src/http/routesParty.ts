@@ -1,3 +1,4 @@
+import { gameKindOfRound, type MancheGameKind } from "../domain/mancheGameKind.js";
 import type {
   FastifyInstance,
   FastifyReply,
@@ -68,6 +69,7 @@ const createPartySchema = z
     allowRename: z.boolean(),
     allowTeamChange: z.boolean(),
     allowPlayerResume: z.boolean().optional(),
+    enableTutorials: z.boolean().optional(),
     nextQuestionCountdownSec: z
       .number()
       .int()
@@ -278,7 +280,9 @@ const addMancheBody = z.union([
 ]);
 
 /** * Title and item count of each pack round, so the host can add rounds one by one. */
-export function packRoundSummaries(pack: QuizPack): { title: string; itemCount: number }[] {
+export function packRoundSummaries(
+  pack: QuizPack,
+): { title: string; itemCount: number; gameKind: MancheGameKind | null }[] {
   return pack.rounds.map((round) => {
     const r = round as {
       title: string;
@@ -288,7 +292,7 @@ export function packRoundSummaries(pack: QuizPack): { title: string; itemCount: 
       items?: unknown[];
     };
     const list = r.questions ?? r.tracks ?? r.slides ?? r.items;
-    return { title: r.title, itemCount: list?.length ?? 0 };
+    return { title: r.title, itemCount: list?.length ?? 0, gameKind: gameKindOfRound(round) };
   });
 }
 
@@ -494,6 +498,7 @@ export async function registerPartyRoutes(
         allowRename: body.allowRename,
         allowTeamChange: body.allowTeamChange,
         allowPlayerResume: body.allowPlayerResume === true,
+        enableTutorials: body.enableTutorials !== false,
         nextQuestionCountdownSec: body.nextQuestionCountdownSec,
         enableTestPacks: body.enableTestPacks === true,
         enableFamilyAvatars: body.enableFamilyAvatars === true,
