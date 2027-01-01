@@ -13,7 +13,8 @@ export type MancheGameKind =
   | "progressive_guess"
   | "image_buzz"
   | "free_buzz"
-  | "video";
+  | "video"
+  | "lexicon_list";
 
 export interface GameKindMeta {
   icon: string;
@@ -30,6 +31,7 @@ export const GAME_KIND_META: Record<MancheGameKind, GameKindMeta> = {
   image_buzz: { icon: "🖼️", label: "Images" },
   free_buzz: { icon: "🔔", label: "Buzz libre" },
   video: { icon: "🎬", label: "Vidéo" },
+  lexicon_list: { icon: "✍️", label: "Le plus de mots" },
 };
 
 /** * Manches that are not pack rounds (scripted media / pauses). */
@@ -60,6 +62,7 @@ export function gameKindOfRound(round: unknown, quizMode?: QuizMode): MancheGame
   if (r.kind === "progressive_guess") return "progressive_guess";
   if (r.kind === "image_buzz") return "image_buzz";
   if (r.kind === "free_buzz") return "free_buzz";
+  if (r.kind === "lexicon_list") return "lexicon_list";
   if (typeof r.videoUrl === "string") return "video";
   if (Array.isArray(r.questions)) {
     if (quizMode === "speed") return "quiz_speed";

@@ -3256,3 +3256,43 @@ html, body {
   color: #f4f1e6;
   padding: 32px 20px;
 }
+
+/* ── « Le plus de mots » (jeux de lexique, §4.11) ─────────────────────────── */
+.bz-lex { display: flex; flex-direction: column; gap: 10px; }
+.bz-lex-kicker { margin: 0; font-size: 13px; opacity: 0.75; }
+.bz-lex-prompt { margin: 0; font-family: var(--bz-f-display); font-size: clamp(22px, 3.2vw, 36px); line-height: 1.15; }
+.bz-lex-prompt--big { font-size: clamp(32px, 4.6vw, 64px); }
+.bz-lex-rules { margin: 0; font-size: 13px; opacity: 0.7; }
+.bz-lex-timer { margin: 4px 0; font-family: var(--bz-f-display); font-size: clamp(40px, 7vw, 96px); font-weight: 800; line-height: 1; }
+.bz-lex-timer--hot { color: #ff5a3d; }
+.bz-lex-wait { margin: 6px 0; font-size: 18px; font-weight: 700; }
+.bz-lex-form { display: flex; gap: 8px; }
+.bz-lex-form input { flex: 1; min-width: 0; font-size: 18px; padding: 12px 14px; border-radius: 12px; }
+.bz-lex-error { margin: 0; color: #ff6b57; font-weight: 700; }
+.bz-lex-mine { margin: 0; font-weight: 700; }
+.bz-lex-words { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 45vh; overflow-y: auto; }
+.bz-lex-word { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #1b1b27; }
+.bz-lex-word-text { font-weight: 700; }
+.bz-lex-word-note { font-size: 12px; opacity: 0.75; }
+.bz-lex-word-pts { margin-left: auto; color: #ffc928; }
+.bz-lex-word--good { border-left: 4px solid #2ea44f; }
+.bz-lex-word--warn { border-left: 4px solid #f07800; }
+.bz-lex-word--bad { border-left: 4px solid #d7263d; opacity: 0.8; }
+.bz-lex-word--muted { border-left: 4px solid #55556a; opacity: 0.75; }
+.bz-lex-action { align-self: flex-start; font-size: 16px; padding: 12px 18px; }
+.bz-lex-counters, .bz-lex-ranking { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; }
+.bz-lex-counters li, .bz-lex-ranking li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; background: #1b1b27; }
+.bz-lex-counters strong, .bz-lex-ranking strong { color: #ffc928; }
+.bz-lex-subtitle { margin: 8px 0 4px; font-size: 16px; }
+.bz-lex-total { margin: 0; font-family: var(--bz-f-display); font-size: clamp(22px, 3vw, 40px); font-weight: 800; }
+.bz-lex-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.bz-lex-chip { padding: 4px 10px; border-radius: 999px; background: #1e7a3c; font-size: 14px; font-weight: 700; }
+.bz-lex-chip--solo { background: #ffc928; color: #14110a; }
+.bz-lex-chip--missed { background: #2a2a38; font-weight: 500; opacity: 0.85; }
+.bz-lex-chip-count { margin-left: 6px; font-size: 12px; opacity: 0.8; }
+.bz-lex-pending { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bz-lex-pending li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bz-lex-pending li span { flex: 1; min-width: 160px; font-weight: 700; }
+.bz-lex--broadcast .bz-lex-counters li { font-size: 20px; }
+.bz-app button.bz-lex-action--go { background: #ffc928; color: #14110a; border-color: #ffc928; font-weight: 800; }
+.bz-bc-preview .bz-lex-prompt, .bz-broadcast--preview .bz-lex-prompt { font-size: 18px; }

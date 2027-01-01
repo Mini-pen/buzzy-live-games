@@ -1,3 +1,15 @@
+import {
+  LEXICON_GRACE_MS,
+  createLexiconListState,
+  decideLexiconWord,
+  endLexiconList,
+  revealLexiconList,
+  startLexiconList,
+  submitLexiconWord,
+  type LexiconReveal,
+  type LexiconWord,
+} from "./lexiconListRound.js";
+import { buildLexiconIndex, type LexiconIndex } from "./lexiconMatch.js";
 import { gameKindOfManche } from "./mancheGameKind.js";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 
@@ -9,8 +21,10 @@ import {
   isBuzzerClipForPlayerChoice,
   resolveBuzzSoundPublicUrl,
 } from "../games/buzzSoundCatalog.js";
-import type { QuizPack } from "../games/pack.js";
+import type { Lexicon, QuizPack } from "../games/pack.js";
 import {
+  isLexiconListRound,
+  lexiconValidEntryIds,
   isAudioBlindRound,
   isFreeBuzzRound,
   isImageBuzzRound,
@@ -118,6 +132,12 @@ export class PartyStore {
   /** * One timer per party so the grace window closes without a second buzz. */
   private readonly graceFinalizeTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  /** * « Le plus de mots » : ends the timer server-side, then broadcasts the arbitration screen. */
+  private readonly lexiconTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /** * Recognition index per lexicon object (packs are immutable once loaded). */
+  private readonly lexiconIndexes = new WeakMap<Lexicon, LexiconIndex>();
+
   constructor(
     private readonly notify: PartyNotifier,
     private readonly buzzCatalog: LoadedBuzzSoundCatalog,
@@ -139,6 +159,7 @@ export class PartyStore {
     const party = this.parties.get(id);
     if (!party) return;
     this.clearGraceFinalizeTimer(id);
+    this.clearLexiconTimer(id);
     this.indexByJoinCode.delete(party.joinCode.toUpperCase());
     this.parties.delete(id);
   }
@@ -513,6 +534,130 @@ export class PartyStore {
     }
     this.touch(party);
     this.notify(party.id, party, { kind: "player_kicked", playerId });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // * « Le plus de mots » (`lexicon_list`, cahier des charges §4.11)
+  // ---------------------------------------------------------------------------------------------
+
+  private clearLexiconTimer(partyId: string): void {
+    const t = this.lexiconTimers.get(partyId);
+    if (t !== undefined) clearTimeout(t);
+    this.lexiconTimers.delete(partyId);
+  }
+
+  /** * Active lexicon round, its lexicon, recognition index, valid answers and state. */
+  private lexiconListContext(party: Party, pack: QuizPack) {
+    if (party.state !== "round_active" || party.activeMancheId === null) {
+      throw Object.assign(new Error("Aucune manche en cours."), { code: "BAD_PHASE" });
+    }
+    const ri = party.currentRoundIndex;
+    const round = ri === null ? undefined : pack.rounds[ri];
+    if (round === undefined || !isLexiconListRound(round)) {
+      throw Object.assign(new Error("Cette manche n'est pas un jeu de mots."), { code: "BAD_ROUND" });
+    }
+    const lexicon = (pack.lexicons ?? []).find((l) => l.id === round.lexiconId);
+    if (!lexicon) throw Object.assign(new Error("Lexique introuvable."), { code: "BAD_ROUND" });
+    let index = this.lexiconIndexes.get(lexicon);
+    if (index === undefined) {
+      index = buildLexiconIndex(lexicon);
+      this.lexiconIndexes.set(lexicon, index);
+    }
+    const key = `${party.activeMancheId}:${ri}`;
+    if (party.lexiconList?.key !== key) party.lexiconList = createLexiconListState(key);
+    const item = party.mancheScript.find((m) => m.id === party.activeMancheId);
+    const spellingTolerance =
+      typeof item?.spellingTolerance === "boolean" ? item.spellingTolerance : round.spellingTolerance;
+    return {
+      round,
+      lexicon,
+      index,
+      validIds: lexiconValidEntryIds(lexicon, round.criteria),
+      state: party.lexiconList,
+      spellingTolerance,
+    };
+  }
+
+  hostLexiconStart(party: Party, pack: QuizPack): void {
+    const ctx = this.lexiconListContext(party, pack);
+    startLexiconList(ctx.state, Date.now(), ctx.round.durationSec);
+    this.clearLexiconTimer(party.id);
+    const timer = setTimeout(() => {
+      this.lexiconTimers.delete(party.id);
+      if (party.lexiconList !== ctx.state || ctx.state.phase !== "playing") return;
+      endLexiconList(ctx.state, Date.now());
+      this.touch(party);
+      this.broadcast(party);
+    }, ctx.round.durationSec * 1000 + LEXICON_GRACE_MS);
+    this.lexiconTimers.set(party.id, timer);
+    this.touch(party);
+    this.broadcast(party);
+  }
+
+  /** * Host « Terminer maintenant » : stops the timer early. */
+  hostLexiconEnd(party: Party, pack: QuizPack): void {
+    const ctx = this.lexiconListContext(party, pack);
+    if (ctx.state.phase !== "playing") {
+      throw Object.assign(new Error("Le chrono ne tourne pas."), { code: "BAD_PHASE" });
+    }
+    this.clearLexiconTimer(party.id);
+    endLexiconList(ctx.state, Date.now());
+    this.touch(party);
+    this.broadcast(party);
+  }
+
+  hostLexiconDecide(party: Party, pack: QuizPack, normalized: string, accept: boolean): void {
+    const ctx = this.lexiconListContext(party, pack);
+    decideLexiconWord(ctx.state, normalized, accept);
+    this.touch(party);
+    this.broadcast(party);
+  }
+
+  /** * Scores the manche (points added to each player) and shows the reveal to everyone. */
+  hostLexiconReveal(party: Party, pack: QuizPack): LexiconReveal {
+    const ctx = this.lexiconListContext(party, pack);
+    const teamsOn = party.maxTeams !== null && party.maxTeams >= 2;
+    const reveal = revealLexiconList(ctx.state, {
+      scoring: ctx.round.scoring,
+      validIds: ctx.validIds,
+      labels: new Map(ctx.lexicon.entries.map((e) => [e.id, e.label])),
+      teamOf: (playerId) => (teamsOn ? party.players.get(playerId)?.teamId ?? null : null),
+    });
+    for (const row of reveal.perPlayer) {
+      const player = party.players.get(row.playerId);
+      if (player) player.score += row.points;
+    }
+    this.touch(party);
+    this.broadcast(party);
+    return reveal;
+  }
+
+  playerLexiconSubmit(party: Party, pack: QuizPack, playerId: string, text: string): LexiconWord {
+    if (!party.players.has(playerId)) {
+      throw Object.assign(new Error("Ce joueur n'est plus dans la partie."), { code: "PLAYER_GONE" });
+    }
+    const ctx = this.lexiconListContext(party, pack);
+    const word = submitLexiconWord(
+      ctx.state,
+      playerId,
+      text,
+      { index: ctx.index, validIds: ctx.validIds, spellingTolerance: ctx.spellingTolerance },
+      Date.now(),
+    );
+    this.touch(party);
+    this.broadcast(party);
+    return word;
+  }
+
+  /** * The player's own words and their status (never broadcast: words stay private until the reveal). */
+  playerLexiconWords(party: Party, pack: QuizPack, playerId: string): LexiconWord[] {
+    const ctx = this.lexiconListContext(party, pack);
+    const decisions = ctx.state.decisions;
+    return (ctx.state.words.get(playerId) ?? []).map((w) =>
+      w.status === "unknown" && decisions.has(w.normalized)
+        ? { ...w, decision: decisions.get(w.normalized) }
+        : w,
+    );
   }
 
   /**
@@ -1837,6 +1982,14 @@ export class PartyStore {
       throw Object.assign(new Error("BAD_ROUND"), { code: "BAD_ROUND" });
     }
     const round = pack.rounds[ri];
+    if (isLexiconListRound(round)) {
+      // * One timed cue per manche: « suivant » after the reveal closes the manche.
+      if (party.lexiconList?.phase !== "revealed") {
+        throw Object.assign(new Error("Révèle d'abord les résultats de la manche."), { code: "BAD_PHASE" });
+      }
+      this.markRoundExhausted(party);
+      throw Object.assign(new Error("Fin de la manche — passez à la suivante."), { code: "ROUND_EXHAUSTED" });
+    }
     if (isVideoRound(round)) {
       party.videoReplaySerial += 1;
       this.reopenBuzzAccordingToCueAdvancePolicy(party, pack, { gap: false });

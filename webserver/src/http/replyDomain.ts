@@ -52,6 +52,8 @@ export function replyDomain(reply: FastifyReply, err: unknown): FastifyReply {
     QUIZ_TEXT_TOO_LONG: 400,
     PLAYER_GONE: 410,
     BAD_MERGE: 400,
+    LEXICON_NOT_PLAYING: 409,
+    RATE_LIMITED: 429,
   };
 
   const status = map[code] ?? 400;

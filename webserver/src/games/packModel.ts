@@ -185,7 +185,67 @@ export function progressiveGuessDecode(
   return null;
 }
 
+/**
+ * * Lexicon (cahier des charges §4.11): tagged words shared by the lexicon rounds of a pack.
+ *   `variants` are other accepted spellings (official names, old names, acronyms).
+ */
+const lexiconTagSchema = z
+  .object({
+    id: z.string().min(1).max(120),
+    label: z.string().min(1).max(200),
+    source: z.string().max(2000).optional(),
+    note: z.string().max(2000).optional(),
+  })
+  .strict();
+
+const lexiconEntrySchema = z
+  .object({
+    id: z.string().min(1).max(120),
+    label: z.string().min(1).max(120),
+    variants: z.array(z.string().min(1).max(160)).max(40).default([]),
+    tags: z.array(z.string().min(1).max(120)).max(200).default([]),
+    data: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
+export const lexiconSchema = z
+  .object({
+    id: z.string().min(1).max(120),
+    title: z.string().min(1).max(200),
+    referential: z.record(z.string(), z.unknown()).optional(),
+    tags: z.array(lexiconTagSchema).max(2000).default([]),
+    entries: z.array(lexiconEntrySchema).min(1).max(5000),
+  })
+  .strict();
+
+/** * Valid answers of a lexicon round: entries having all of `all`, one of `any`, none of `none`. */
+export const lexiconCriteriaSchema = z
+  .object({
+    all: z.array(z.string().min(1)).max(20).default([]),
+    any: z.array(z.string().min(1)).max(20).default([]),
+    none: z.array(z.string().min(1)).max(20).default([]),
+  })
+  .strict();
+
+/** * « Le plus de mots » : everyone types as many valid words as possible before the timer ends. */
+export const lexiconListRoundSchema = z
+  .object({
+    kind: z.literal("lexicon_list"),
+    id: z.string().min(1),
+    title: z.string().min(1),
+    /** * Instruction shown to everyone, e.g. « Citez un maximum de pays d'Afrique ». */
+    prompt: z.string().min(1).max(160),
+    lexiconId: z.string().min(1),
+    criteria: lexiconCriteriaSchema.default({ all: [], any: [], none: [] }),
+    durationSec: z.number().int().min(10).max(600).default(90),
+    scoring: z.enum(["rarity", "flat"]).default("rarity"),
+    /** * Default of the manche setting (§4.11): small spelling mistakes accepted. */
+    spellingTolerance: z.boolean().default(true),
+  })
+  .strict();
+
 export const roundSchema = z.union([
+  lexiconListRoundSchema,
   freeBuzzRoundSchema,
   imageBuzzRoundSchema,
   audioBlindRoundSchema,
@@ -199,6 +259,9 @@ export type VideoRound = z.infer<typeof videoRoundSchema>;
 export type FreeBuzzRound = z.infer<typeof freeBuzzRoundSchema>;
 export type ImageBuzzRound = z.infer<typeof imageBuzzRoundSchema>;
 export type AudioBlindRound = z.infer<typeof audioBlindRoundSchema>;
+export type LexiconListRound = z.infer<typeof lexiconListRoundSchema>;
+export type Lexicon = z.infer<typeof lexiconSchema>;
+export type LexiconCriteria = z.infer<typeof lexiconCriteriaSchema>;
 export type PackRound = z.infer<typeof roundSchema>;
 export type QuizQuestion = z.infer<typeof questionSchema>;
 
@@ -219,6 +282,10 @@ export function isProgressiveGuessRound(r: PackRound): r is ProgressiveGuessRoun
   return (r as { kind?: string }).kind === "progressive_guess";
 }
 
+export function isLexiconListRound(r: PackRound): r is LexiconListRound {
+  return (r as { kind?: string }).kind === "lexicon_list";
+}
+
 /** * Classic multi-choice quiz round (`questions` array, no explicit `kind`). */
 export function isQuizRound(r: PackRound): r is QuizRound {
   return (
@@ -226,7 +293,8 @@ export function isQuizRound(r: PackRound): r is QuizRound {
     !isFreeBuzzRound(r) &&
     !isImageBuzzRound(r) &&
     !isAudioBlindRound(r) &&
-    !isProgressiveGuessRound(r)
+    !isProgressiveGuessRound(r) &&
+    !isLexiconListRound(r)
   );
 }
 
@@ -239,12 +307,46 @@ export const quizPackSchema = z.object({
   title: z.string().min(1),
   version: z.number().int().positive(),
   rounds: z.array(roundSchema).min(1),
+  lexicons: z.array(lexiconSchema).max(20).optional(),
 });
 
 export type QuizPack = z.infer<typeof quizPackSchema>;
 
+/** * Entry ids matching a lexicon round's criteria (its valid answers). */
+export function lexiconValidEntryIds(lexicon: Lexicon, criteria: LexiconCriteria): Set<string> {
+  const out = new Set<string>();
+  for (const e of lexicon.entries) {
+    const tags = new Set(e.tags);
+    if (!criteria.all.every((t) => tags.has(t))) continue;
+    if (criteria.any.length > 0 && !criteria.any.some((t) => tags.has(t))) continue;
+    if (criteria.none.some((t) => tags.has(t))) continue;
+    out.add(e.id);
+  }
+  return out;
+}
+
 export function validatePackInvariants(parsed: QuizPack): void {
+  const lexicons = new Map((parsed.lexicons ?? []).map((l) => [l.id, l]));
+  for (const lex of parsed.lexicons ?? []) {
+    const ids = new Set<string>();
+    for (const e of lex.entries) {
+      if (ids.has(e.id)) throw new Error(`Lexique ${lex.id} : entrée ${e.id} en double`);
+      ids.add(e.id);
+    }
+  }
   for (const r of parsed.rounds) {
+    if (isLexiconListRound(r)) {
+      const lex = lexicons.get(r.lexiconId);
+      if (!lex) throw new Error(`Manche ${r.id} : lexique inconnu ${r.lexiconId}`);
+      const known = new Set([...lex.tags.map((t) => t.id), ...lex.entries.flatMap((e) => e.tags)]);
+      for (const t of [...r.criteria.all, ...r.criteria.any, ...r.criteria.none]) {
+        if (!known.has(t)) throw new Error(`Manche ${r.id} : étiquette inconnue ${t}`);
+      }
+      if (lexiconValidEntryIds(lex, r.criteria).size === 0) {
+        throw new Error(`Manche ${r.id} : aucune réponse valide pour ce critère`);
+      }
+      continue;
+    }
     if (
       isVideoRound(r) ||
       isFreeBuzzRound(r) ||

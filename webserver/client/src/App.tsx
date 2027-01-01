@@ -36,6 +36,7 @@ import {
 } from "../../src/domain/playerResumeStorage";
 import { GAME_KIND_META, mancheMeta } from "../../src/domain/mancheGameKind";
 import { buildIdFromScriptSources, isNewBuildAvailable } from "../../src/domain/clientBuild";
+import { LexiconListBoard, type LexiconBoardContext, type LexiconListBoardView } from "./lexiconListBoard";
 import {
   markTutorialSeen,
   readSeenTutorials,
@@ -185,6 +186,7 @@ interface PartyGameBoardReadyHold {
 }
 
 type PartyGameBoardSurface =
+  | LexiconListBoardView
   | PartyGameBoardQuiz
   | PartyGameBoardVideo
   | PartyGameBoardFreeBuzz
@@ -2381,7 +2383,17 @@ function GameBoardPanel(props: {
     onPick: (choiceIndex: number) => void;
     canPick: boolean;
   };
+  /** * « Le plus de mots » : who is looking and how to act (player / host / broadcast). */
+  lexicon?: LexiconBoardContext;
 }): JSX.Element | null {
+  if (props.board !== null && props.board.kind === "lexicon_list") {
+    return (
+      <LexiconListBoard
+        board={props.board}
+        ctx={props.lexicon ?? { audience: "broadcast", partyId: "", players: [] }}
+      />
+    );
+  }
   const {
     board,
     partyState,
@@ -2978,6 +2990,13 @@ function Play(): JSX.Element {
   const [tutorialGameKind, setTutorialGameKind] = useState<string | null>(null);
   const [tutorialCanSkip, setTutorialCanSkip] = useState(false);
   const [readyLoading, setReadyLoading] = useState(false);
+  // * « Le plus de mots » : the timer starting closes the tutorial, not to eat the player's time.
+  const lexiconPhase = snap?.gameBoard?.kind === "lexicon_list" ? snap.gameBoard.phase : null;
+  useEffect(() => {
+    if (lexiconPhase !== "playing" || tutorialGameKind !== "lexicon_list") return;
+    markTutorialSeen(persistentBucket(), "player", pid, "lexicon_list");
+    setTutorialGameKind(null);
+  }, [lexiconPhase, tutorialGameKind, pid]);
   const snapTutorialEnabled = snap?.tutorialsEnabled;
   const snapActiveGameKind = snap?.activeGameKind ?? null;
   /**
@@ -3624,6 +3643,14 @@ function Play(): JSX.Element {
           board={snap.gameBoard ?? null}
           partyState={snap.state}
           revealCorrect={false}
+          lexicon={{
+            audience: "player",
+            partyId: pid,
+            players: snap.players,
+            snapshotUpdatedAt: snap.updatedAt,
+            playerJwt: jwt,
+            playerId: parseJwtPlayerSub(jwt),
+          }}
           allowBlindPlaybackOnClients={snap.allowPlayerAudioControl === true}
           quizPlayerPickUi={
             snap.state === "round_active" && snap.gameBoard?.kind === "quiz"
@@ -3640,7 +3667,9 @@ function Play(): JSX.Element {
         />
       </QuestionCountdownFrame>
 
-      <section className="bz-buzz-hero">{buzzerControl}</section>
+      {snap.gameBoard?.kind === "lexicon_list" ? null : (
+        <section className="bz-buzz-hero">{buzzerControl}</section>
+      )}
 
       {snap.buzzOrder.length > 0 ? (
         <section className="bz-queue">
@@ -4328,6 +4357,8 @@ function Admin(): JSX.Element {
   const [modalPackBasename, setModalPackBasename] = useState("");
   /** * Pack round to add: its index, or `all` = one party manche per pack round. */
   const [modalPackRound, setModalPackRound] = useState<"all" | number>("all");
+  /** * Lexicon rounds (§4.11): small spelling mistakes accepted, chosen per manche. */
+  const [modalSpellingTolerance, setModalSpellingTolerance] = useState(true);
   const [modalMancheTitle, setModalMancheTitle] = useState("");
   const [modalSiteUrl, setModalSiteUrl] = useState("");
   const [modalLocalVideoPick, setModalLocalVideoPick] = useState("");
@@ -4685,6 +4716,9 @@ function Admin(): JSX.Element {
             packRoundIndex,
             quizMode: modalQuizMode,
             speedBonusEnabled: modalQuizMode === "everyone" && modalSpeedBonus,
+            ...(packRounds[packRoundIndex]?.gameKind === "lexicon_list"
+              ? { spellingTolerance: modalSpellingTolerance }
+              : {}),
           });
         }
         if (last !== null) setSnap(last);
@@ -4731,6 +4765,7 @@ function Admin(): JSX.Element {
     modalMancheTitle,
     modalPackBasename,
     modalPackRound,
+    modalSpellingTolerance,
     modalQuizMode,
     modalSiteUrl,
     modalSpeedBonus,
@@ -5496,6 +5531,15 @@ function Admin(): JSX.Element {
             board={snap.gameBoard ?? null}
             partyState={snap.state}
             revealCorrect
+            lexicon={{
+              audience: "host",
+              partyId: pid,
+              players: snap.players,
+              snapshotUpdatedAt: snap.updatedAt,
+              hostBearer: bearer,
+              hostBasePath,
+              onHostSnapshot: (next) => setSnap(next as PartySnapshot),
+            }}
             blindHostPresenter={snap.gameBoard?.kind === "audio_blind"}
             hostQuizBuzzHighlights={hostQuizBuzzHighlights}
           />
@@ -6032,6 +6076,24 @@ function Admin(): JSX.Element {
                       </label>
                     );
                   })()}
+                  {(() => {
+                    const pk =
+                      packsList.find((p2) => p2.basename === modalPackBasename) ?? packsList[0];
+                    const rounds = pk?.rounds ?? [];
+                    const chosen =
+                      rounds.length <= 1 || modalPackRound === "all" ? rounds : [rounds[modalPackRound]];
+                    if (!chosen.some((r) => r?.gameKind === "lexicon_list")) return null;
+                    return (
+                      <label style={{ display: "block", marginBottom: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={modalSpellingTolerance}
+                          onChange={(event) => setModalSpellingTolerance(event.target.checked)}
+                        />{" "}
+                        Jeux de mots : petites fautes d&apos;orthographe tolérées (sinon orthographe exacte)
+                      </label>
+                    );
+                  })()}
                   <label style={{ display: "block", marginBottom: 8 }}>
                     Mode QCM
                     <select
@@ -6535,6 +6597,24 @@ function Broadcast(): JSX.Element {
   const [err, setErr] = useState<string | null>(null);
   const [tutorialGameKind, setTutorialGameKind] = useState<string | null>(null);
   const [tutorialCanSkip, setTutorialCanSkip] = useState(false);
+  /**
+   * * Nobody touches the projected screen: its tutorial closes by itself after 30 s, or as soon as a
+   *   « Le plus de mots » timer starts (it hid the whole manche, reveal included).
+   */
+  const broadcastLexiconPhase = snap?.gameBoard?.kind === "lexicon_list" ? snap.gameBoard.phase : null;
+  useEffect(() => {
+    if (tutorialGameKind === null) return undefined;
+    const close = (): void => {
+      markTutorialSeen(persistentBucket(), "broadcast", pid, tutorialGameKind);
+      setTutorialGameKind(null);
+    };
+    if (broadcastLexiconPhase !== null && broadcastLexiconPhase !== "ready") {
+      close();
+      return undefined;
+    }
+    const t = window.setTimeout(close, 30_000);
+    return () => window.clearTimeout(t);
+  }, [tutorialGameKind, broadcastLexiconPhase, pid]);
   const [showHostReturn, setShowHostReturn] = useState(false);
 
   useEffect(() => {
@@ -6874,6 +6954,7 @@ function BroadcastSurface(props: {
             board={board}
             partyState={snap.state}
             revealCorrect={false}
+            lexicon={{ audience: "broadcast", partyId, players: snap.players, snapshotUpdatedAt: snap.updatedAt, preview }}
             allowBlindPlaybackOnClients={!preview && snap.allowPlayerAudioControl === true}
             silentPreview={preview}
           />

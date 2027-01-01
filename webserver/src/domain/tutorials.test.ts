@@ -3,9 +3,10 @@ import { GAME_TUTORIALS } from "./tutorials.js";
 
 describe("GAME_TUTORIALS", () => {
   // * Eight since 2026-12-31: the QCM has one tutorial per answer mode (rules differ).
-  it("provides tutorials for exactly eight game kinds", () => {
+  it("provides tutorials for exactly nine game kinds", () => {
     const kinds = Object.keys(GAME_TUTORIALS);
-    expect(kinds).toHaveLength(8);
+    expect(kinds).toHaveLength(9);
+    expect(kinds).toContain("lexicon_list");
     expect(kinds).toContain("quiz");
     expect(kinds).toContain("quiz_speed");
     expect(kinds).toContain("quiz_everyone");

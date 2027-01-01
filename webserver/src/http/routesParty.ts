@@ -225,6 +225,8 @@ const addManchePackBody = z.object({
   packBasename: z.string().min(1).max(180),
   /** * Pack round (category) played by this party manche; defaults to the first one. */
   packRoundIndex: z.number().int().min(0).max(999).optional(),
+  /** * Lexicon rounds: small spelling mistakes accepted (§4.11). Absent = the round's default. */
+  spellingTolerance: z.boolean().optional(),
   quizMode: z.enum(["speed", "everyone"]).nullable().optional(),
   speedBonusEnabled: z.boolean().optional(),
 });
@@ -1021,6 +1023,88 @@ export async function registerPartyRoutes(
     },
   );
 
+  // * « Le plus de mots » (§4.11). Words stay private: each player reads only his own list.
+  const lexiconPlayer = (req: { user?: unknown; params: { partyId: string } }) => {
+    const u = (req.user instanceof Object ? req.user : {}) as { pid?: string; sub?: string };
+    if (typeof u.pid !== "string" || typeof u.sub !== "string") {
+      throw Object.assign(new Error("UNAUTHORIZED"), { code: "UNAUTHORIZED" });
+    }
+    if (u.pid !== req.params.partyId.trim().toLowerCase() && u.pid !== req.params.partyId) {
+      throw Object.assign(new Error("FORBIDDEN"), { code: "UNAUTHORIZED" });
+    }
+    const party = requireParty(store, u.pid);
+    const pack = quizPackFromLoadedId(allPacks(), party.loadedPackId);
+    if (!pack) throw Object.assign(new Error("Aucun pack chargé."), { code: "BAD_ROUND" });
+    return { party, pack, playerId: u.sub };
+  };
+
+  app.post<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/me/lexicon/word",
+    { preHandler: [gatePlayerJwt] },
+    async (req, reply) => {
+      try {
+        const body = z.object({ text: z.string().min(1).max(200) }).parse(req.body ?? {});
+        const { party, pack, playerId } = lexiconPlayer(req);
+        const word = store.playerLexiconSubmit(party, pack, playerId, body.text);
+        return { word, words: store.playerLexiconWords(party, pack, playerId) };
+      } catch (err) {
+        if (err instanceof z.ZodError) return reply.status(400).send({ error: "VALIDATION", issues: err.issues });
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/me/lexicon/words",
+    { preHandler: [gatePlayerJwt] },
+    async (req, reply) => {
+      try {
+        const { party, pack, playerId } = lexiconPlayer(req);
+        return { words: store.playerLexiconWords(party, pack, playerId) };
+      } catch (err) {
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  const lexiconHost = (req: { headers: { authorization?: string }; params: { partyId: string } }) => {
+    const party = requireParty(store, req.params.partyId);
+    if (!store.verifyAdminToken(party, readBearer(req.headers.authorization))) {
+      throw Object.assign(new Error("UNAUTHORIZED"), { code: "UNAUTHORIZED" });
+    }
+    const pack = quizPackFromLoadedId(allPacks(), party.loadedPackId);
+    if (!pack) throw Object.assign(new Error("Aucun pack chargé."), { code: "BAD_ROUND" });
+    return { party, pack };
+  };
+
+  for (const [action, run] of [
+    ["start", (party: Party, pack: QuizPack) => store.hostLexiconStart(party, pack)],
+    ["end", (party: Party, pack: QuizPack) => store.hostLexiconEnd(party, pack)],
+    ["reveal", (party: Party, pack: QuizPack) => void store.hostLexiconReveal(party, pack)],
+  ] as const) {
+    app.post<{ Params: { partyId: string } }>(`/api/parties/:partyId/host/lexicon/${action}`, async (req, reply) => {
+      try {
+        const { party, pack } = lexiconHost(req);
+        run(party, pack);
+        return snapHost(party);
+      } catch (err) {
+        return replyDomain(reply, err);
+      }
+    });
+  }
+
+  app.post<{ Params: { partyId: string } }>("/api/parties/:partyId/host/lexicon/decide", async (req, reply) => {
+    try {
+      const body = z.object({ normalized: z.string().min(1).max(200), accept: z.boolean() }).parse(req.body ?? {});
+      const { party, pack } = lexiconHost(req);
+      store.hostLexiconDecide(party, pack, body.normalized, body.accept);
+      return snapHost(party);
+    } catch (err) {
+      if (err instanceof z.ZodError) return reply.status(400).send({ error: "VALIDATION", issues: err.issues });
+      return replyDomain(reply, err);
+    }
+  });
+
   app.post<{ Params: { partyId: string } }>(
     "/api/parties/:partyId/host/players/merge",
     async (req, reply) => {
@@ -1391,6 +1475,7 @@ export async function registerPartyRoutes(
             transitionDurationMs: null,
             quizMode: body.quizMode ?? null,
             speedBonusEnabled: body.speedBonusEnabled === true,
+            spellingTolerance: typeof body.spellingTolerance === "boolean" ? body.spellingTolerance : null,
           });
         } else if (body.kind === "youtube") {
           const embed = youtubeWatchUrlToEmbedUrl(body.url);

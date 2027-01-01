@@ -1,3 +1,4 @@
+import type { LexiconListState } from "./lexiconListRound.js";
 import type { ManchePodium } from "./manchePodium.js";
 import type { MancheGameKind } from "./mancheGameKind.js";
 
@@ -46,6 +47,11 @@ export interface MancheCatalogItem {
    *   INCERTAIN: FB Coding Agent, 24/12/2026, bonus de rapidité configuré par manche avec le mode, défaut false, à confirmer par Minipen
    */
   speedBonusEnabled?: boolean;
+  /**
+   * * Lexicon rounds (§4.11): small spelling mistakes accepted. Null/absent = the round's default.
+   *   Chosen by the host when adding the manche (Décidé Minipen, 31/12/2026).
+   */
+  spellingTolerance?: boolean | null;
 }
 
 /** * Automatic play mode state. */
@@ -285,6 +291,8 @@ export interface Party {
   readyPhaseTagline?: string | null;
   /** * Previous tagline, so the next ready phase does not repeat it. */
   lastReadyPhaseTagline?: string | null;
+  /** * « Le plus de mots » state of the active manche (§4.11). */
+  lexiconList?: LexiconListState | null;
   /**
    * * Secret-menu flags chosen before this party was created. Other parties are unaffected.
    *   INCERTAIN: FB Coding Agent, 24/12/2026, flags `enableTestPacks` / `enableFamilyAvatars` portés par la partie, à confirmer par Minipen
@@ -436,7 +444,32 @@ export interface PartyGameBoardReadyHold {
   roundNumberHuman: number;
 }
 
+/** * « Le plus de mots » (§4.11). Words are never listed before the reveal (no copying). */
+export interface PartyGameBoardLexiconList {
+  kind: "lexicon_list";
+  packTitle: string;
+  roundIndex: number;
+  roundTitle: string;
+  roundNumberHuman: number;
+  prompt: string;
+  lexiconTitle: string;
+  phase: "ready" | "playing" | "arbitration" | "revealed";
+  durationSec: number;
+  startedAt: number | null;
+  endsAt: number | null;
+  spellingTolerance: boolean;
+  scoring: "rarity" | "flat";
+  totalValid: number;
+  /** * Recognized valid words per player (duplicates excluded), for the live counters. */
+  counts: Array<{ playerId: string; valid: number }>;
+  /** * Host only, during arbitration: unknown answers grouped by normalized form. */
+  pending?: Array<{ normalized: string; example: string; count: number }>;
+  /** * After the reveal. */
+  reveal?: import("./lexiconListRound.js").LexiconReveal;
+}
+
 export type PartyGameBoardSurface =
+  | PartyGameBoardLexiconList
   | PartyGameBoardQuiz
   | PartyGameBoardVideo
   | PartyGameBoardFreeBuzz

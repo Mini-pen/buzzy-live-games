@@ -1,6 +1,9 @@
 import { gameKindOfManche, type MancheGameKind } from "./mancheGameKind.js";
-import type { PackRound, QuizPack } from "../games/pack.js";
+import { pendingLexiconArbitrations } from "./lexiconListRound.js";
+import type { LexiconListRound, PackRound, QuizPack } from "../games/pack.js";
 import {
+  isLexiconListRound,
+  lexiconValidEntryIds,
   isAudioBlindRound,
   isFreeBuzzRound,
   isImageBuzzRound,
@@ -23,6 +26,7 @@ import { resolveQuizAnswerMode, resolveSpeedBonusEnabled } from "./quizAnswerMod
 import type {
   Party,
   PartyGameBoardAudioBlind,
+  PartyGameBoardLexiconList,
   PartyGameBoardQuiz,
   PartyGameBoardReadyHold,
   PartyGameBoardSurface,
@@ -83,6 +87,50 @@ function questionCountForRound(round: PackRound | undefined): number {
   if (isAudioBlindRound(round)) return Math.max(1, round.tracks.length);
   if (isImageBuzzRound(round)) return Math.max(1, round.slides.length);
   return 1;
+}
+
+function deriveLexiconListBoard(
+  party: Party,
+  pack: QuizPack,
+  round: LexiconListRound,
+  ri: number,
+  audience: "player" | "host",
+): PartyGameBoardLexiconList {
+  const lexicon = (pack.lexicons ?? []).find((l) => l.id === round.lexiconId);
+  const validIds = lexicon ? lexiconValidEntryIds(lexicon, round.criteria) : new Set<string>();
+  const key = `${party.activeMancheId ?? ""}:${ri}`;
+  const state = party.lexiconList?.key === key ? party.lexiconList : null;
+  const item = party.mancheScript.find((m) => m.id === party.activeMancheId);
+  const counts = [...party.players.keys()].map((playerId) => ({
+    playerId,
+    valid: (state?.words.get(playerId) ?? []).filter((w) => w.status === "valid").length,
+  }));
+  const board: PartyGameBoardLexiconList = {
+    kind: "lexicon_list",
+    packTitle: pack.title,
+    roundIndex: ri,
+    roundTitle: round.title,
+    roundNumberHuman: ri + 1,
+    prompt: round.prompt,
+    lexiconTitle: lexicon?.title ?? round.lexiconId,
+    phase: state?.phase ?? "ready",
+    durationSec: round.durationSec,
+    startedAt: state?.startedAt ?? null,
+    endsAt: state?.endsAt ?? null,
+    spellingTolerance: typeof item?.spellingTolerance === "boolean" ? item.spellingTolerance : round.spellingTolerance,
+    scoring: round.scoring,
+    totalValid: validIds.size,
+    counts,
+  };
+  if (audience === "host" && state?.phase === "arbitration") {
+    board.pending = pendingLexiconArbitrations(state).map((p) => ({
+      normalized: p.normalized,
+      example: p.example,
+      count: p.playerIds.length,
+    }));
+  }
+  if (state?.phase === "revealed" && state.reveal) board.reveal = state.reveal;
+  return board;
 }
 
 function deriveGameBoard(
@@ -152,6 +200,12 @@ function deriveGameBoard(
   }
 
   if (pack === null) return null;
+
+  const lexRi = party.currentRoundIndex;
+  const lexRound = lexRi === null ? undefined : pack.rounds[lexRi];
+  if (lexRi !== null && lexRound !== undefined && isLexiconListRound(lexRound)) {
+    return deriveLexiconListBoard(party, pack, lexRound, lexRi, audience);
+  }
 
   if (readyPhaseHidesQuestion(party)) return deriveReadyHold(party, pack);
 

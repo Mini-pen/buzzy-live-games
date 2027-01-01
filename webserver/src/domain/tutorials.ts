@@ -66,6 +66,25 @@ export const GAME_TUTORIALS: Record<string, GameTutorial> = {
       },
     ],
   },
+  // * Rules from cahier des charges §4.11 (« Le plus de mots »), decided with Minipen on 31/12/2026.
+  lexicon_list: {
+    gameKind: "lexicon_list",
+    title: "Le plus de mots",
+    slides: [
+      {
+        title: "Écris le plus de mots possible !",
+        description:
+          "Une catégorie s'affiche (par exemple « pays d'Afrique »). Avant la fin du chrono, tape sur ton téléphone tous les mots qui y entrent, un par un, et envoie chacun avec Entrée.",
+        icon: "✍️",
+      },
+      {
+        title: "Comment gagner des points ?",
+        description:
+          "1. Chaque mot reconnu s'affiche en vert dans ta liste\n2. Barème habituel : un mot que tu es seul à trouver vaut 3 points, 2 si vous êtes deux, 1 au-delà\n3. Les mots inconnus sont jugés par l'animateur\n4. À la fin, on découvre aussi les mots que personne n'a trouvés",
+        icon: "🏆",
+      },
+    ],
+  },
   audio_blind: {
     gameKind: "audio_blind",
     title: "Blind Test Audio",
