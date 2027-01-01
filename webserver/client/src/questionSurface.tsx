@@ -174,7 +174,8 @@ export function PlayFrame(props: {
             {props.roster ?? null}
           </section>
         ) : props.results ? (
-          <section className="bz-qna">{props.results}</section>
+          // * Results take the whole question area: the 35 % prompt row was too small for the bars.
+          <section className="bz-qna bz-qna--results">{props.results}</section>
         ) : (
           <section className="bz-qna">
             <div className="bz-qna-question" ref={questionRef}>

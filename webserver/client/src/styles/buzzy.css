@@ -3035,32 +3035,35 @@ html, body {
 }
 .bz-quiz-bars {
   display: flex;
-  align-items: flex-end;
+  /* * Columns stretch to the same height so every bar starts from the same baseline,
+     whatever the number of lines of its label (they were aligned at the bottom before). */
+  align-items: stretch;
   justify-content: center;
   gap: clamp(10px, 2vw, 24px);
   width: min(920px, 100%);
-  min-height: 220px;
 }
-.bz-play-screen .bz-quiz-bars { min-height: 140px; }
-.bz-play-screen .bz-quiz-bar-track { height: 120px; }
-.bz-play-screen .bz-quiz-intermission-winner { font-size: clamp(22px, 7vw, 36px); }
 .bz-quiz-bar-col {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template-rows: auto var(--bz-quiz-bar-track, 180px) auto auto;
+  justify-items: center;
   min-width: 0;
+  font-size: 14px;
 }
 .bz-quiz-bar-fastest {
   margin: 0 0 8px;
   font-weight: 800;
   min-height: 1.4em;
   text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bz-quiz-bar-fastest--empty { visibility: hidden; }
 .bz-quiz-bar-track {
   width: 100%;
-  height: 180px;
+  min-height: 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -3076,8 +3079,47 @@ html, body {
 .bz-quiz-bar-stats {
   margin: 6px 0 0;
   text-align: center;
-  font-size: 14px;
+  line-height: 1.3;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
+/* * A 50-character answer on a narrow column: 3 lines at most, the rest is ellipsed. */
+.bz-quiz-bar-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  /* * Always exactly 3 lines tall, so every column keeps the same rows and the bars stay aligned. */
+  height: calc(3 * 1.3em);
+}
+/* * Phone: the results fill the question area (top half) and the bars take what is left. */
+.bz-qna.bz-qna--results {
+  grid-template-rows: minmax(0, 1fr);
+}
+.bz-play-screen .bz-quiz-intermission {
+  /* * Stretched by the grid cell (not height: 100 %, which added the cell padding and overflowed). */
+  align-self: stretch;
+  min-height: 0;
+  gap: 6px;
+  overflow: hidden;
+}
+.bz-play-screen .bz-ready-hold .bz-quiz-intermission {
+  flex: 1;
+  height: auto;
+}
+.bz-play-screen .bz-quiz-intermission--everyone .bz-quiz-bars {
+  flex: 1;
+  min-height: 0;
+  gap: 6px;
+}
+.bz-play-screen .bz-quiz-bar-col {
+  grid-template-rows: auto minmax(24px, 1fr) auto auto;
+  font-size: 12px;
+}
+.bz-play-screen .bz-quiz-bar-label,
+.bz-play-screen .bz-quiz-bar-stats { margin-top: 4px; }
+.bz-play-screen .bz-quiz-intermission-winner { font-size: clamp(22px, 7vw, 36px); }
 .bz-secret-menu {
   display: flex;
   flex-direction: column;
