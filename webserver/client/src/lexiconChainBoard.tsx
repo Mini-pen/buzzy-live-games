@@ -117,7 +117,7 @@ function Head(props: { board: LexiconChainBoardView; big?: boolean }): JSX.Eleme
   return (
     <div className="bz-lex-head">
       <p className="bz-lex-kicker">
-        🥔 Patate chaude · {b.lexiconTitle} · Manche {b.roundNumberHuman}
+        🥔 Patate chaude · {b.roundTitle}
       </p>
       <h2 className={props.big ? "bz-lex-prompt bz-lex-prompt--big" : "bz-lex-prompt"}>{b.prompt}</h2>
       <p className="bz-lex-rules">

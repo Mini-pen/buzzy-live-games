@@ -20,6 +20,21 @@ import {
   type LexiconWord,
 } from "./lexiconListRound.js";
 import { buildLexiconIndex, type LexiconIndex } from "./lexiconMatch.js";
+import {
+  BAC_GRACE_MS,
+  bacLetterForms,
+  createBacState,
+  decideBacCell,
+  drawBacLetters,
+  endBacLetter,
+  revealBacLetter,
+  startBacLetter,
+  stopBac,
+  submitBacCell,
+  type BacCell,
+  type BacColumnRuntime,
+  type BacState,
+} from "./lexiconBacRound.js";
 import { gameKindOfManche } from "./mancheGameKind.js";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 
@@ -31,10 +46,11 @@ import {
   isBuzzerClipForPlayerChoice,
   resolveBuzzSoundPublicUrl,
 } from "../games/buzzSoundCatalog.js";
-import type { Lexicon, QuizPack } from "../games/pack.js";
+import type { Lexicon, LexiconBacRound, QuizPack } from "../games/pack.js";
 import {
   isLexiconListRound,
   isLexiconChainRound,
+  isLexiconBacRound,
   lexiconValidEntryIds,
   isAudioBlindRound,
   isFreeBuzzRound,
@@ -146,6 +162,11 @@ export class PartyStore {
   /** * « Le plus de mots » : ends the timer server-side, then broadcasts the arbitration screen. */
   private readonly lexiconTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  /** * Petit bac : one letter timer per party. */
+  private readonly bacTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** * Column runtimes (index, valid answers, forms) per petit bac round object. */
+  private readonly bacColumns = new WeakMap<LexiconBacRound, BacColumnRuntime[]>();
+
   /** * Patate chaude : one turn timer per party. */
   private readonly chainTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -175,6 +196,7 @@ export class PartyStore {
     this.clearGraceFinalizeTimer(id);
     this.clearLexiconTimer(id);
     this.clearChainTimer(id);
+    this.clearBacTimer(id);
     this.indexByJoinCode.delete(party.joinCode.toUpperCase());
     this.parties.delete(id);
   }
@@ -663,6 +685,141 @@ export class PartyStore {
     this.touch(party);
     this.broadcast(party);
     return word;
+  }
+
+  // * Petit bac (`lexicon_bac`, §4.11) ---------------------------------------------------------
+
+  private clearBacTimer(partyId: string): void {
+    const t = this.bacTimers.get(partyId);
+    if (t !== undefined) clearTimeout(t);
+    this.bacTimers.delete(partyId);
+  }
+
+  private lexiconBacContext(party: Party, pack: QuizPack) {
+    if (party.state !== "round_active" || party.activeMancheId === null) {
+      throw Object.assign(new Error("Aucune manche en cours."), { code: "BAD_PHASE" });
+    }
+    const ri = party.currentRoundIndex;
+    const round = ri === null ? undefined : pack.rounds[ri];
+    if (round === undefined || !isLexiconBacRound(round)) {
+      throw Object.assign(new Error("Cette manche n'est pas un petit bac."), { code: "BAD_ROUND" });
+    }
+    let columns = this.bacColumns.get(round);
+    if (columns === undefined) {
+      columns = round.columns.map((col) => {
+        const lexicon = (pack.lexicons ?? []).find((l) => l.id === col.lexiconId);
+        if (!lexicon) throw Object.assign(new Error("Lexique introuvable."), { code: "BAD_ROUND" });
+        let index = this.lexiconIndexes.get(lexicon);
+        if (index === undefined) {
+          index = buildLexiconIndex(lexicon);
+          this.lexiconIndexes.set(lexicon, index);
+        }
+        const validIds = lexiconValidEntryIds(lexicon, col.criteria);
+        const letterForms = new Map(lexicon.entries.map((e) => [e.id, bacLetterForms(e)]));
+        return {
+          id: col.id,
+          label: col.label,
+          index,
+          validIds,
+          labels: new Map(lexicon.entries.map((e) => [e.id, e.label])),
+          letterForms,
+          validForms: lexicon.entries
+            .filter((e) => validIds.has(e.id))
+            .flatMap((e) => (letterForms.get(e.id) ?? []).map((form) => ({ entryId: e.id, form }))),
+        };
+      });
+      this.bacColumns.set(round, columns);
+    }
+    const key = `${party.activeMancheId}:${ri}`;
+    if (party.lexiconBac?.key !== key) party.lexiconBac = createBacState(key);
+    const item = party.mancheScript.find((m) => m.id === party.activeMancheId);
+    return {
+      round,
+      columns,
+      state: party.lexiconBac,
+      spellingTolerance: typeof item?.spellingTolerance === "boolean" ? item.spellingTolerance : round.spellingTolerance,
+    };
+  }
+
+  /** * Arms the end of the current letter (re-armed when « Stop ! » shortens it). */
+  private armBacTimer(party: Party, state: BacState): void {
+    this.clearBacTimer(party.id);
+    if (state.phase !== "playing" || state.endsAt === null) return;
+    const endsAt = state.endsAt;
+    const timer = setTimeout(() => {
+      this.bacTimers.delete(party.id);
+      if (party.lexiconBac !== state || state.phase !== "playing" || state.endsAt !== endsAt) return;
+      endBacLetter(state, Date.now());
+      this.touch(party);
+      this.broadcast(party);
+    }, Math.max(0, endsAt + BAC_GRACE_MS - Date.now()));
+    this.bacTimers.set(party.id, timer);
+  }
+
+  /** * First letter, or the next one after a reveal. */
+  hostBacNext(party: Party, pack: QuizPack): void {
+    const ctx = this.lexiconBacContext(party, pack);
+    const letters = ctx.state.phase === "ready" ? drawBacLetters(ctx.columns, ctx.round.letterCount) : null;
+    startBacLetter(ctx.state, letters, Date.now(), ctx.round.durationSec);
+    this.armBacTimer(party, ctx.state);
+    this.touch(party);
+    this.broadcast(party);
+  }
+
+  hostBacEnd(party: Party, pack: QuizPack): void {
+    const ctx = this.lexiconBacContext(party, pack);
+    if (ctx.state.phase !== "playing") throw Object.assign(new Error("Pas de lettre en cours."), { code: "BAD_PHASE" });
+    this.clearBacTimer(party.id);
+    endBacLetter(ctx.state, Date.now());
+    this.touch(party);
+    this.broadcast(party);
+  }
+
+  hostBacDecide(party: Party, pack: QuizPack, columnId: string, normalized: string, accept: boolean): void {
+    const ctx = this.lexiconBacContext(party, pack);
+    decideBacCell(ctx.state, columnId, normalized, accept);
+    this.touch(party);
+    this.broadcast(party);
+  }
+
+  /** * Scores the letter and adds its points to the players' scores right away. */
+  hostBacReveal(party: Party, pack: QuizPack): void {
+    const ctx = this.lexiconBacContext(party, pack);
+    const result = revealBacLetter(ctx.state, ctx.columns);
+    for (const [playerId, cells] of Object.entries(result.grids)) {
+      const pts = Object.values(cells).reduce((sum, c) => sum + c.points, 0);
+      const player = party.players.get(playerId);
+      if (player && pts > 0) player.score += pts;
+    }
+    this.touch(party);
+    this.broadcast(party);
+  }
+
+  playerBacCell(party: Party, pack: QuizPack, playerId: string, columnId: string, text: string): BacCell | null {
+    if (!party.players.has(playerId)) {
+      throw Object.assign(new Error("Ce joueur n'est plus dans la partie."), { code: "PLAYER_GONE" });
+    }
+    const ctx = this.lexiconBacContext(party, pack);
+    const column = ctx.columns.find((c) => c.id === columnId);
+    if (!column) throw Object.assign(new Error("Colonne inconnue."), { code: "VALIDATION" });
+    const cell = submitBacCell(ctx.state, playerId, column, text, ctx.spellingTolerance, Date.now());
+    this.touch(party);
+    this.broadcast(party);
+    return cell;
+  }
+
+  playerBacStop(party: Party, pack: QuizPack, playerId: string): void {
+    const ctx = this.lexiconBacContext(party, pack);
+    stopBac(ctx.state, playerId, ctx.columns.map((c) => c.id), Date.now(), ctx.round.stopSec);
+    this.armBacTimer(party, ctx.state);
+    this.touch(party);
+    this.broadcast(party);
+  }
+
+  /** * The player's own cells for the current letter (private until the reveal). */
+  playerBacCells(party: Party, pack: QuizPack, playerId: string): Record<string, BacCell> {
+    const ctx = this.lexiconBacContext(party, pack);
+    return Object.fromEntries(ctx.state.answers.get(playerId) ?? new Map<string, BacCell>());
   }
 
   // * Patate chaude (`lexicon_chain`, §4.11, règles de Minipen du 02/01/2027) ------------------
@@ -2130,6 +2287,13 @@ export class PartyStore {
       throw Object.assign(new Error("BAD_ROUND"), { code: "BAD_ROUND" });
     }
     const round = pack.rounds[ri];
+    if (isLexiconBacRound(round)) {
+      if (party.lexiconBac?.phase !== "over") {
+        throw Object.assign(new Error("Le petit bac n'est pas fini."), { code: "BAD_PHASE" });
+      }
+      this.markRoundExhausted(party);
+      throw Object.assign(new Error("Fin de la manche — passez à la suivante."), { code: "ROUND_EXHAUSTED" });
+    }
     if (isLexiconChainRound(round)) {
       if (party.lexiconChain?.phase !== "over") {
         throw Object.assign(new Error("La patate chaude n'est pas finie."), { code: "BAD_PHASE" });

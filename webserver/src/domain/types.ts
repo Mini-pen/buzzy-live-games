@@ -1,3 +1,4 @@
+import type { BacState } from "./lexiconBacRound.js";
 import type { ChainState } from "./lexiconChainRound.js";
 import type { LexiconListState } from "./lexiconListRound.js";
 import type { ManchePodium } from "./manchePodium.js";
@@ -300,6 +301,8 @@ export interface Party {
   lexiconList?: LexiconListState | null;
   /** * Patate chaude state of the active manche (§4.11). */
   lexiconChain?: ChainState | null;
+  /** * Petit bac state of the active manche (§4.11). */
+  lexiconBac?: BacState | null;
   /**
    * * Secret-menu flags chosen before this party was created. Other parties are unaffected.
    *   INCERTAIN: FB Coding Agent, 24/12/2026, flags `enableTestPacks` / `enableFamilyAvatars` portés par la partie, à confirmer par Minipen
@@ -504,7 +507,35 @@ export interface PartyGameBoardLexiconChain {
   points: Array<{ playerId: string; points: number }>;
 }
 
+/** * Petit bac (§4.11). Cells stay private until the letter is revealed. */
+export interface PartyGameBoardLexiconBac {
+  kind: "lexicon_bac";
+  packTitle: string;
+  roundIndex: number;
+  roundTitle: string;
+  roundNumberHuman: number;
+  prompt: string | null;
+  columns: Array<{ id: string; label: string }>;
+  phase: "ready" | "playing" | "arbitration" | "revealed" | "over";
+  letter: string | null;
+  letterNumber: number;
+  letterCount: number;
+  durationSec: number;
+  startedAt: number | null;
+  endsAt: number | null;
+  stopSec: number;
+  stoppedBy: string | null;
+  spellingTolerance: boolean;
+  /** * Filled cells per player for the current letter (live counters). */
+  filled: Array<{ playerId: string; filled: number }>;
+  /** * Host only, during arbitration. */
+  pending?: Array<{ columnId: string; normalized: string; example: string; count: number }>;
+  results: import("./lexiconBacRound.js").BacLetterResult[];
+  points: Array<{ playerId: string; points: number }>;
+}
+
 export type PartyGameBoardSurface =
+  | PartyGameBoardLexiconBac
   | PartyGameBoardLexiconChain
   | PartyGameBoardLexiconList
   | PartyGameBoardQuiz

@@ -56,6 +56,7 @@ export function replyDomain(reply: FastifyReply, err: unknown): FastifyReply {
     RATE_LIMITED: 429,
     NOT_YOUR_TURN: 409,
     TURN_OVER: 409,
+    BAC_NOT_FULL: 409,
   };
 
   const status = map[code] ?? 400;

@@ -134,7 +134,7 @@ function Header(props: { board: LexiconListBoardView; secondsLeft: number | null
   return (
     <div className="bz-lex-head">
       <p className="bz-lex-kicker">
-        ✍️ Le plus de mots · {board.lexiconTitle} · Manche {board.roundNumberHuman}
+        ✍️ Le plus de mots · {board.roundTitle}
       </p>
       <h2 className={props.big ? "bz-lex-prompt bz-lex-prompt--big" : "bz-lex-prompt"}>{board.prompt}</h2>
       <p className="bz-lex-rules">

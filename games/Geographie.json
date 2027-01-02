@@ -7702,6 +7702,95 @@
    },
    "turnSec": 5,
    "allowRetry": false
+  },
+  {
+   "kind": "lexicon_bac",
+   "id": "petit-bac-geo",
+   "title": "Petit bac géo",
+   "columns": [
+    {
+     "id": "europe",
+     "label": "Europe",
+     "lexiconId": "pays-du-monde",
+     "criteria": {
+      "all": [],
+      "any": [
+       "continent:europe",
+       "aussi-continent:europe"
+      ],
+      "none": [
+       "reconnaissance-partielle"
+      ]
+     }
+    },
+    {
+     "id": "afrique",
+     "label": "Afrique",
+     "lexiconId": "pays-du-monde",
+     "criteria": {
+      "all": [
+       "continent:afrique"
+      ],
+      "any": [],
+      "none": [
+       "reconnaissance-partielle"
+      ]
+     }
+    },
+    {
+     "id": "asie",
+     "label": "Asie",
+     "lexiconId": "pays-du-monde",
+     "criteria": {
+      "all": [],
+      "any": [
+       "continent:asie",
+       "aussi-continent:asie"
+      ],
+      "none": [
+       "reconnaissance-partielle"
+      ]
+     }
+    },
+    {
+     "id": "ameriques",
+     "label": "Amériques",
+     "lexiconId": "pays-du-monde",
+     "criteria": {
+      "all": [
+       "continent:ameriques"
+      ],
+      "any": [],
+      "none": []
+     }
+    },
+    {
+     "id": "oceanie",
+     "label": "Océanie",
+     "lexiconId": "pays-du-monde",
+     "criteria": {
+      "all": [],
+      "any": [
+       "continent:oceanie",
+       "aussi-continent:oceanie"
+      ],
+      "none": []
+     }
+    },
+    {
+     "id": "etat-us",
+     "label": "État américain",
+     "lexiconId": "etats-des-etats-unis",
+     "criteria": {
+      "all": [],
+      "any": [],
+      "none": []
+     }
+    }
+   ],
+   "letterCount": 3,
+   "durationSec": 60,
+   "stopSec": 10
   }
  ]
 }

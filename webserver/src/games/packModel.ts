@@ -264,7 +264,33 @@ export const lexiconChainRoundSchema = z
   })
   .strict();
 
+/** * Petit bac (§4.11): 2 to 6 columns, each its own lexicon and criteria; a drawn letter. */
+export const lexiconBacColumnSchema = z
+  .object({
+    id: z.string().min(1).max(60),
+    label: z.string().min(1).max(40),
+    lexiconId: z.string().min(1),
+    criteria: lexiconCriteriaSchema.default({ all: [], any: [], none: [] }),
+  })
+  .strict();
+
+export const lexiconBacRoundSchema = z
+  .object({
+    kind: z.literal("lexicon_bac"),
+    id: z.string().min(1),
+    title: z.string().min(1),
+    prompt: z.string().min(1).max(160).optional(),
+    columns: z.array(lexiconBacColumnSchema).min(2).max(6),
+    letterCount: z.number().int().min(1).max(10).default(3),
+    durationSec: z.number().int().min(15).max(600).default(60),
+    /** * « Stop ! » : time left once a player has filled every column. */
+    stopSec: z.number().int().min(3).max(60).default(10),
+    spellingTolerance: z.boolean().default(true),
+  })
+  .strict();
+
 export const roundSchema = z.union([
+  lexiconBacRoundSchema,
   lexiconListRoundSchema,
   lexiconChainRoundSchema,
   freeBuzzRoundSchema,
@@ -282,6 +308,7 @@ export type ImageBuzzRound = z.infer<typeof imageBuzzRoundSchema>;
 export type AudioBlindRound = z.infer<typeof audioBlindRoundSchema>;
 export type LexiconListRound = z.infer<typeof lexiconListRoundSchema>;
 export type LexiconChainRound = z.infer<typeof lexiconChainRoundSchema>;
+export type LexiconBacRound = z.infer<typeof lexiconBacRoundSchema>;
 export type Lexicon = z.infer<typeof lexiconSchema>;
 export type LexiconCriteria = z.infer<typeof lexiconCriteriaSchema>;
 export type PackRound = z.infer<typeof roundSchema>;
@@ -312,6 +339,10 @@ export function isLexiconChainRound(r: PackRound): r is LexiconChainRound {
   return (r as { kind?: string }).kind === "lexicon_chain";
 }
 
+export function isLexiconBacRound(r: PackRound): r is LexiconBacRound {
+  return (r as { kind?: string }).kind === "lexicon_bac";
+}
+
 /** * Classic multi-choice quiz round (`questions` array, no explicit `kind`). */
 export function isQuizRound(r: PackRound): r is QuizRound {
   return (
@@ -321,7 +352,8 @@ export function isQuizRound(r: PackRound): r is QuizRound {
     !isAudioBlindRound(r) &&
     !isProgressiveGuessRound(r) &&
     !isLexiconListRound(r) &&
-    !isLexiconChainRound(r)
+    !isLexiconChainRound(r) &&
+    !isLexiconBacRound(r)
   );
 }
 
@@ -362,6 +394,23 @@ export function validatePackInvariants(parsed: QuizPack): void {
     }
   }
   for (const r of parsed.rounds) {
+    if (isLexiconBacRound(r)) {
+      const ids = new Set<string>();
+      for (const col of r.columns) {
+        if (ids.has(col.id)) throw new Error(`Manche ${r.id} : colonne ${col.id} en double`);
+        ids.add(col.id);
+        const lex = lexicons.get(col.lexiconId);
+        if (!lex) throw new Error(`Manche ${r.id}, colonne ${col.id} : lexique inconnu ${col.lexiconId}`);
+        const known = new Set([...lex.tags.map((t) => t.id), ...lex.entries.flatMap((e) => e.tags)]);
+        for (const t of [...col.criteria.all, ...col.criteria.any, ...col.criteria.none]) {
+          if (!known.has(t)) throw new Error(`Manche ${r.id}, colonne ${col.id} : étiquette inconnue ${t}`);
+        }
+        if (lexiconValidEntryIds(lex, col.criteria).size === 0) {
+          throw new Error(`Manche ${r.id}, colonne ${col.id} : aucune réponse valide`);
+        }
+      }
+      continue;
+    }
     if (isLexiconListRound(r) || isLexiconChainRound(r)) {
       const lex = lexicons.get(r.lexiconId);
       if (!lex) throw new Error(`Manche ${r.id} : lexique inconnu ${r.lexiconId}`);

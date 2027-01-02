@@ -1,9 +1,11 @@
 import { gameKindOfManche, type MancheGameKind } from "./mancheGameKind.js";
 import { pendingLexiconArbitrations } from "./lexiconListRound.js";
-import type { LexiconChainRound, LexiconListRound, PackRound, QuizPack } from "../games/pack.js";
+import { currentBacLetter, pendingBacArbitrations } from "./lexiconBacRound.js";
+import type { LexiconBacRound, LexiconChainRound, LexiconListRound, PackRound, QuizPack } from "../games/pack.js";
 import {
   isLexiconListRound,
   isLexiconChainRound,
+  isLexiconBacRound,
   lexiconValidEntryIds,
   isAudioBlindRound,
   isFreeBuzzRound,
@@ -27,6 +29,7 @@ import { resolveQuizAnswerMode, resolveSpeedBonusEnabled } from "./quizAnswerMod
 import type {
   Party,
   PartyGameBoardAudioBlind,
+  PartyGameBoardLexiconBac,
   PartyGameBoardLexiconChain,
   PartyGameBoardLexiconList,
   PartyGameBoardQuiz,
@@ -89,6 +92,42 @@ function questionCountForRound(round: PackRound | undefined): number {
   if (isAudioBlindRound(round)) return Math.max(1, round.tracks.length);
   if (isImageBuzzRound(round)) return Math.max(1, round.slides.length);
   return 1;
+}
+
+function deriveLexiconBacBoard(
+  party: Party,
+  pack: QuizPack,
+  round: LexiconBacRound,
+  ri: number,
+  audience: "player" | "host",
+): PartyGameBoardLexiconBac {
+  const key = `${party.activeMancheId ?? ""}:${ri}`;
+  const st = party.lexiconBac?.key === key ? party.lexiconBac : null;
+  const item = party.mancheScript.find((m) => m.id === party.activeMancheId);
+  const board: PartyGameBoardLexiconBac = {
+    kind: "lexicon_bac",
+    packTitle: pack.title,
+    roundIndex: ri,
+    roundTitle: round.title,
+    roundNumberHuman: ri + 1,
+    prompt: round.prompt ?? null,
+    columns: round.columns.map((c) => ({ id: c.id, label: c.label })),
+    phase: st?.phase ?? "ready",
+    letter: st ? currentBacLetter(st) : null,
+    letterNumber: st && st.letters.length > 0 ? st.letterIndex + 1 : 0,
+    letterCount: st && st.letters.length > 0 ? st.letters.length : round.letterCount,
+    durationSec: round.durationSec,
+    startedAt: st?.startedAt ?? null,
+    endsAt: st?.endsAt ?? null,
+    stopSec: round.stopSec,
+    stoppedBy: st?.stoppedBy ?? null,
+    spellingTolerance: typeof item?.spellingTolerance === "boolean" ? item.spellingTolerance : round.spellingTolerance,
+    filled: [...party.players.keys()].map((playerId) => ({ playerId, filled: st?.answers.get(playerId)?.size ?? 0 })),
+    results: st?.results ?? [],
+    points: [...(st?.points ?? new Map<string, number>())].map(([playerId, points]) => ({ playerId, points })),
+  };
+  if (audience === "host" && st?.phase === "arbitration") board.pending = pendingBacArbitrations(st);
+  return board;
 }
 
 function deriveLexiconChainBoard(
@@ -250,6 +289,9 @@ function deriveGameBoard(
   }
   if (lexRi !== null && lexRound !== undefined && isLexiconChainRound(lexRound)) {
     return deriveLexiconChainBoard(party, pack, lexRound, lexRi);
+  }
+  if (lexRi !== null && lexRound !== undefined && isLexiconBacRound(lexRound)) {
+    return deriveLexiconBacBoard(party, pack, lexRound, lexRi, audience);
   }
 
   if (readyPhaseHidesQuestion(party)) return deriveReadyHold(party, pack);

@@ -38,6 +38,7 @@ import { GAME_KIND_META, mancheMeta } from "../../src/domain/mancheGameKind";
 import { buildIdFromScriptSources, isNewBuildAvailable } from "../../src/domain/clientBuild";
 import { LexiconListBoard, type LexiconBoardContext, type LexiconListBoardView } from "./lexiconListBoard";
 import { LexiconChainBoard, type LexiconChainBoardView } from "./lexiconChainBoard";
+import { LexiconBacBoard, type LexiconBacBoardView } from "./lexiconBacBoard";
 import {
   markTutorialSeen,
   readSeenTutorials,
@@ -187,6 +188,7 @@ interface PartyGameBoardReadyHold {
 }
 
 type PartyGameBoardSurface =
+  | LexiconBacBoardView
   | LexiconChainBoardView
   | LexiconListBoardView
   | PartyGameBoardQuiz
@@ -2388,6 +2390,14 @@ function GameBoardPanel(props: {
   /** * « Le plus de mots » : who is looking and how to act (player / host / broadcast). */
   lexicon?: LexiconBoardContext;
 }): JSX.Element | null {
+  if (props.board !== null && props.board.kind === "lexicon_bac") {
+    return (
+      <LexiconBacBoard
+        board={props.board}
+        ctx={props.lexicon ?? { audience: "broadcast", partyId: "", players: [] }}
+      />
+    );
+  }
   if (props.board !== null && props.board.kind === "lexicon_chain") {
     return (
       <LexiconChainBoard
@@ -3001,10 +3011,14 @@ function Play(): JSX.Element {
   const [tutorialCanSkip, setTutorialCanSkip] = useState(false);
   const [readyLoading, setReadyLoading] = useState(false);
   // * « Le plus de mots » : the timer starting closes the tutorial, not to eat the player's time.
-  const lexiconBoardKind =
-    snap?.gameBoard?.kind === "lexicon_list" || snap?.gameBoard?.kind === "lexicon_chain" ? snap.gameBoard.kind : null;
-  const lexiconPhase =
-    snap?.gameBoard?.kind === "lexicon_list" || snap?.gameBoard?.kind === "lexicon_chain" ? snap.gameBoard.phase : null;
+  const lexiconBoard =
+    snap?.gameBoard?.kind === "lexicon_list" ||
+    snap?.gameBoard?.kind === "lexicon_chain" ||
+    snap?.gameBoard?.kind === "lexicon_bac"
+      ? snap.gameBoard
+      : null;
+  const lexiconBoardKind = lexiconBoard?.kind ?? null;
+  const lexiconPhase = lexiconBoard?.phase ?? null;
   useEffect(() => {
     if (lexiconPhase !== "playing" || lexiconBoardKind === null || tutorialGameKind !== lexiconBoardKind) return;
     markTutorialSeen(persistentBucket(), "player", pid, lexiconBoardKind);
@@ -3680,7 +3694,9 @@ function Play(): JSX.Element {
         />
       </QuestionCountdownFrame>
 
-      {snap.gameBoard?.kind === "lexicon_list" || snap.gameBoard?.kind === "lexicon_chain" ? null : (
+      {snap.gameBoard?.kind === "lexicon_list" ||
+      snap.gameBoard?.kind === "lexicon_chain" ||
+      snap.gameBoard?.kind === "lexicon_bac" ? null : (
         <section className="bz-buzz-hero">{buzzerControl}</section>
       )}
 
@@ -4733,7 +4749,8 @@ function Admin(): JSX.Element {
             quizMode: modalQuizMode,
             speedBonusEnabled: modalQuizMode === "everyone" && modalSpeedBonus,
             ...(packRounds[packRoundIndex]?.gameKind === "lexicon_list" ||
-            packRounds[packRoundIndex]?.gameKind === "lexicon_chain"
+            packRounds[packRoundIndex]?.gameKind === "lexicon_chain" ||
+            packRounds[packRoundIndex]?.gameKind === "lexicon_bac"
               ? { spellingTolerance: modalSpellingTolerance }
               : {}),
             ...(packRounds[packRoundIndex]?.gameKind === "lexicon_chain"
@@ -6108,7 +6125,10 @@ function Admin(): JSX.Element {
                     const chosen =
                       rounds.length <= 1 || modalPackRound === "all" ? rounds : [rounds[modalPackRound]];
                     const hasWords = chosen.some(
-                      (r) => r?.gameKind === "lexicon_list" || r?.gameKind === "lexicon_chain",
+                      (r) =>
+                        r?.gameKind === "lexicon_list" ||
+                        r?.gameKind === "lexicon_chain" ||
+                        r?.gameKind === "lexicon_bac",
                     );
                     const hasChain = chosen.some((r) => r?.gameKind === "lexicon_chain");
                     if (!hasWords) return null;
@@ -6657,7 +6677,11 @@ function Broadcast(): JSX.Element {
    *   « Le plus de mots » timer starts (it hid the whole manche, reveal included).
    */
   const broadcastLexiconPhase =
-    snap?.gameBoard?.kind === "lexicon_list" || snap?.gameBoard?.kind === "lexicon_chain" ? snap.gameBoard.phase : null;
+    snap?.gameBoard?.kind === "lexicon_list" ||
+    snap?.gameBoard?.kind === "lexicon_chain" ||
+    snap?.gameBoard?.kind === "lexicon_bac"
+      ? snap.gameBoard.phase
+      : null;
   useEffect(() => {
     if (tutorialGameKind === null) return undefined;
     const close = (): void => {

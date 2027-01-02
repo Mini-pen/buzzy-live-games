@@ -104,6 +104,25 @@ export const GAME_TUTORIALS: Record<string, GameTutorial> = {
       },
     ],
   },
+  // * Cahier des charges §4.11 (petit bac), règles proposées le 31/12/2026 et validées le 01/01/2027.
+  lexicon_bac: {
+    gameKind: "lexicon_bac",
+    title: "Petit bac",
+    slides: [
+      {
+        title: "Une lettre, une réponse par colonne !",
+        description:
+          "Une lettre est tirée. Pour chaque colonne (par exemple « Pays d'Afrique », « État américain »), écris une réponse qui commence par cette lettre avant la fin du temps.",
+        icon: "🔤",
+      },
+      {
+        title: "Comment gagner des points ?",
+        description:
+          "1. Réponse juste que personne d'autre n'a donnée : 2 points\n2. Réponse juste partagée : 1 point\n3. Grille pleine ? Appuie sur « Stop ! » : il ne reste que 10 secondes à tout le monde\n4. Les mots inconnus sont jugés par l'animateur",
+        icon: "🏆",
+      },
+    ],
+  },
   audio_blind: {
     gameKind: "audio_blind",
     title: "Blind Test Audio",

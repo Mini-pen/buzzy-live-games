@@ -3315,3 +3315,29 @@ html, body {
 .bz-chain-player--out { opacity: 0.45; text-decoration: line-through; }
 .bz-chain-player--me { outline: 2px solid #6cb6ff; }
 .bz-chain-said { max-height: 30vh; overflow-y: auto; }
+
+/* ── Petit bac (jeux de lexique, §4.11) ───────────────────────────────────── */
+.bz-bac-letter { margin: 4px 0; font-family: var(--bz-f-display); font-size: clamp(56px, 10vw, 110px); font-weight: 900; line-height: 1; color: #ffc928; }
+.bz-bac-letter--big { font-size: clamp(80px, 14vw, 200px); }
+.bz-bac-stop-banner { margin: 0; font-weight: 900; color: #ff5a3d; font-size: clamp(18px, 2.6vw, 32px); }
+.bz-bac-grid { display: flex; flex-direction: column; gap: 10px; }
+.bz-app .bz-bac-grid .bz-bac-field { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 2px; margin: 0; }
+.bz-app .bz-bac-grid .bz-bac-field input { width: 100%; min-width: 0; margin-left: 0; box-sizing: border-box; }
+.bz-app .bz-bac-grid .bz-bac-field .bz-bac-field-status { grid-column: 2; }
+.bz-bac-field-status { justify-self: start; }
+.bz-bac-field-label { font-weight: 800; font-size: 14px; }
+.bz-bac-field input { font-size: 18px; padding: 10px 12px; border-radius: 10px; }
+.bz-bac-field-status { font-size: 13px; font-weight: 700; }
+.bz-bac-field-status--valid { color: #2ea44f; }
+.bz-bac-field-status--wrong_letter, .bz-bac-field-status--off_criteria { color: #f07800; }
+.bz-bac-field-status--unknown { opacity: 0.75; }
+.bz-bac-table-wrap { overflow-x: auto; }
+.bz-bac-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.bz-bac-table th, .bz-bac-table td { padding: 6px 8px; border-bottom: 1px solid #2a2a38; text-align: left; vertical-align: top; }
+.bz-bac-cell--p2 { color: #ffc928; font-weight: 800; }
+.bz-bac-cell--p1 { color: #2ea44f; font-weight: 700; }
+.bz-bac-cell--p0 { opacity: 0.6; text-decoration: line-through; }
+.bz-bac-cell--empty { opacity: 0.4; }
+.bz-bac-cell sup { margin-left: 3px; font-size: 11px; }
+.bz-bac-examples td { font-style: italic; opacity: 0.75; }
+.bz-bac--broadcast .bz-bac-table { font-size: clamp(14px, 1.6vw, 22px); }

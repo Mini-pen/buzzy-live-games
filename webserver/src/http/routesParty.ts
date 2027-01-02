@@ -1122,6 +1122,80 @@ export async function registerPartyRoutes(
     }
   });
 
+  // * Petit bac: each cell is sent on its own (an empty text clears it); cells stay private.
+  app.post<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/me/lexicon/bac-cell",
+    { preHandler: [gatePlayerJwt] },
+    async (req, reply) => {
+      try {
+        const body = z.object({ columnId: z.string().min(1).max(60), text: z.string().max(200) }).parse(req.body ?? {});
+        const { party, pack, playerId } = lexiconPlayer(req);
+        const cell = store.playerBacCell(party, pack, playerId, body.columnId, body.text);
+        return { cell, cells: store.playerBacCells(party, pack, playerId) };
+      } catch (err) {
+        if (err instanceof z.ZodError) return reply.status(400).send({ error: "VALIDATION", issues: err.issues });
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/me/lexicon/bac-cells",
+    { preHandler: [gatePlayerJwt] },
+    async (req, reply) => {
+      try {
+        const { party, pack, playerId } = lexiconPlayer(req);
+        return { cells: store.playerBacCells(party, pack, playerId) };
+      } catch (err) {
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  app.post<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/me/lexicon/bac-stop",
+    { preHandler: [gatePlayerJwt] },
+    async (req, reply) => {
+      try {
+        const { party, pack, playerId } = lexiconPlayer(req);
+        store.playerBacStop(party, pack, playerId);
+        return { ok: true };
+      } catch (err) {
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  for (const [action, run] of [
+    ["bac-next", (party: Party, pack: QuizPack) => store.hostBacNext(party, pack)],
+    ["bac-end", (party: Party, pack: QuizPack) => store.hostBacEnd(party, pack)],
+    ["bac-reveal", (party: Party, pack: QuizPack) => store.hostBacReveal(party, pack)],
+  ] as const) {
+    app.post<{ Params: { partyId: string } }>(`/api/parties/:partyId/host/lexicon/${action}`, async (req, reply) => {
+      try {
+        const { party, pack } = lexiconHost(req);
+        run(party, pack);
+        return snapHost(party);
+      } catch (err) {
+        return replyDomain(reply, err);
+      }
+    });
+  }
+
+  app.post<{ Params: { partyId: string } }>("/api/parties/:partyId/host/lexicon/bac-decide", async (req, reply) => {
+    try {
+      const body = z
+        .object({ columnId: z.string().min(1).max(60), normalized: z.string().min(1).max(200), accept: z.boolean() })
+        .parse(req.body ?? {});
+      const { party, pack } = lexiconHost(req);
+      store.hostBacDecide(party, pack, body.columnId, body.normalized, body.accept);
+      return snapHost(party);
+    } catch (err) {
+      if (err instanceof z.ZodError) return reply.status(400).send({ error: "VALIDATION", issues: err.issues });
+      return replyDomain(reply, err);
+    }
+  });
+
   app.post<{ Params: { partyId: string } }>("/api/parties/:partyId/host/lexicon/decide", async (req, reply) => {
     try {
       const body = z.object({ normalized: z.string().min(1).max(200), accept: z.boolean() }).parse(req.body ?? {});
