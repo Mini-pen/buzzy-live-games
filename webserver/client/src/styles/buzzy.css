@@ -3296,3 +3296,22 @@ html, body {
 .bz-lex--broadcast .bz-lex-counters li { font-size: 20px; }
 .bz-app button.bz-lex-action--go { background: #ffc928; color: #14110a; border-color: #ffc928; font-weight: 800; }
 .bz-bc-preview .bz-lex-prompt, .bz-broadcast--preview .bz-lex-prompt { font-size: 18px; }
+
+/* ── Patate chaude (jeux de lexique, §4.11) ───────────────────────────────── */
+.bz-chain-status { margin: 4px 0; font-family: var(--bz-f-display); font-size: clamp(24px, 4vw, 40px); font-weight: 800; }
+.bz-chain-status--big { font-size: clamp(36px, 6vw, 80px); }
+.bz-chain--myturn { box-shadow: 0 0 0 3px #ffc928 inset; border-radius: 16px; }
+.bz-chain--myturn .bz-chain-status { color: #ffc928; }
+.bz-chain-timer { position: relative; height: 34px; border-radius: 999px; background: #1b1b27; overflow: hidden; }
+.bz-chain-timer-fill { position: absolute; inset: 0 auto 0 0; background: #2ea44f; transition: width 0.1s linear; }
+.bz-chain-timer-fill--hot { background: #ff5a3d; }
+.bz-chain-timer span { position: relative; display: block; text-align: center; line-height: 34px; font-weight: 800; }
+.bz-chain-queued { margin: 0; font-weight: 700; color: #ffc928; }
+.bz-chain-feedback { margin: 0; font-weight: 800; font-size: 18px; }
+.bz-chain-last { margin: 0; font-size: clamp(18px, 2.4vw, 30px); font-weight: 700; }
+.bz-chain-lineup { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.bz-chain-player { padding: 4px 12px; border-radius: 999px; background: #1b1b27; font-weight: 700; }
+.bz-chain-player--turn { background: #ffc928; color: #14110a; }
+.bz-chain-player--out { opacity: 0.45; text-decoration: line-through; }
+.bz-chain-player--me { outline: 2px solid #6cb6ff; }
+.bz-chain-said { max-height: 30vh; overflow-y: auto; }

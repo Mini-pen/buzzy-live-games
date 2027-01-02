@@ -244,8 +244,29 @@ export const lexiconListRoundSchema = z
   })
   .strict();
 
+/**
+ * * Patate chaude (§4.11, règles de Minipen du 02/01/2027): each player in turn types a new valid
+ *   word before his time runs out; the last one still in the game wins.
+ */
+export const lexiconChainRoundSchema = z
+  .object({
+    kind: z.literal("lexicon_chain"),
+    id: z.string().min(1),
+    title: z.string().min(1),
+    prompt: z.string().min(1).max(160),
+    lexiconId: z.string().min(1),
+    criteria: lexiconCriteriaSchema.default({ all: [], any: [], none: [] }),
+    /** * Time per turn (5 s by default). */
+    turnSec: z.number().int().min(2).max(60).default(5),
+    /** * « Droit à l'erreur » : a wrong answer does not eliminate, the player keeps his time. */
+    allowRetry: z.boolean().default(false),
+    spellingTolerance: z.boolean().default(true),
+  })
+  .strict();
+
 export const roundSchema = z.union([
   lexiconListRoundSchema,
+  lexiconChainRoundSchema,
   freeBuzzRoundSchema,
   imageBuzzRoundSchema,
   audioBlindRoundSchema,
@@ -260,6 +281,7 @@ export type FreeBuzzRound = z.infer<typeof freeBuzzRoundSchema>;
 export type ImageBuzzRound = z.infer<typeof imageBuzzRoundSchema>;
 export type AudioBlindRound = z.infer<typeof audioBlindRoundSchema>;
 export type LexiconListRound = z.infer<typeof lexiconListRoundSchema>;
+export type LexiconChainRound = z.infer<typeof lexiconChainRoundSchema>;
 export type Lexicon = z.infer<typeof lexiconSchema>;
 export type LexiconCriteria = z.infer<typeof lexiconCriteriaSchema>;
 export type PackRound = z.infer<typeof roundSchema>;
@@ -286,6 +308,10 @@ export function isLexiconListRound(r: PackRound): r is LexiconListRound {
   return (r as { kind?: string }).kind === "lexicon_list";
 }
 
+export function isLexiconChainRound(r: PackRound): r is LexiconChainRound {
+  return (r as { kind?: string }).kind === "lexicon_chain";
+}
+
 /** * Classic multi-choice quiz round (`questions` array, no explicit `kind`). */
 export function isQuizRound(r: PackRound): r is QuizRound {
   return (
@@ -294,7 +320,8 @@ export function isQuizRound(r: PackRound): r is QuizRound {
     !isImageBuzzRound(r) &&
     !isAudioBlindRound(r) &&
     !isProgressiveGuessRound(r) &&
-    !isLexiconListRound(r)
+    !isLexiconListRound(r) &&
+    !isLexiconChainRound(r)
   );
 }
 
@@ -335,7 +362,7 @@ export function validatePackInvariants(parsed: QuizPack): void {
     }
   }
   for (const r of parsed.rounds) {
-    if (isLexiconListRound(r)) {
+    if (isLexiconListRound(r) || isLexiconChainRound(r)) {
       const lex = lexicons.get(r.lexiconId);
       if (!lex) throw new Error(`Manche ${r.id} : lexique inconnu ${r.lexiconId}`);
       const known = new Set([...lex.tags.map((t) => t.id), ...lex.entries.flatMap((e) => e.tags)]);

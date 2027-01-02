@@ -85,6 +85,25 @@ export const GAME_TUTORIALS: Record<string, GameTutorial> = {
       },
     ],
   },
+  // * Rules decided by Minipen on 02/01/2027 (cahier des charges §4.11, patate chaude).
+  lexicon_chain: {
+    gameKind: "lexicon_chain",
+    title: "Patate chaude",
+    slides: [
+      {
+        title: "Ne garde pas la patate !",
+        description:
+          "Chacun son tour, tape un mot de la catégorie qui n'a pas encore été dit, avant la fin de ton temps (5 secondes en général). Tu peux préparer ton mot avant ton tour : il partira tout seul quand ce sera à toi.",
+        icon: "🥔",
+      },
+      {
+        title: "Qui gagne ?",
+        description:
+          "1. Temps écoulé : tu es éliminé\n2. Mot faux ou déjà dit : éliminé aussi, sauf si le « droit à l'erreur » est activé (tu réessaies dans ton temps)\n3. 1 point par mot trouvé\n4. Le dernier en jeu gagne 5 points de plus",
+        icon: "🏆",
+      },
+    ],
+  },
   audio_blind: {
     gameKind: "audio_blind",
     title: "Blind Test Audio",

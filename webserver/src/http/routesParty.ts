@@ -227,6 +227,9 @@ const addManchePackBody = z.object({
   packRoundIndex: z.number().int().min(0).max(999).optional(),
   /** * Lexicon rounds: small spelling mistakes accepted (§4.11). Absent = the round's default. */
   spellingTolerance: z.boolean().optional(),
+  /** * Patate chaude: seconds per turn and « droit à l'erreur » (§4.11). Absent = round default. */
+  chainTurnSec: z.number().int().min(2).max(60).optional(),
+  chainAllowRetry: z.boolean().optional(),
   quizMode: z.enum(["speed", "everyone"]).nullable().optional(),
   speedBonusEnabled: z.boolean().optional(),
 });
@@ -1093,6 +1096,32 @@ export async function registerPartyRoutes(
     });
   }
 
+  // * Patate chaude: one word per try, only during one's own turn.
+  app.post<{ Params: { partyId: string } }>(
+    "/api/parties/:partyId/me/lexicon/chain-word",
+    { preHandler: [gatePlayerJwt] },
+    async (req, reply) => {
+      try {
+        const body = z.object({ text: z.string().min(1).max(200) }).parse(req.body ?? {});
+        const { party, pack, playerId } = lexiconPlayer(req);
+        return { attempt: store.playerChainSubmit(party, pack, playerId, body.text) };
+      } catch (err) {
+        if (err instanceof z.ZodError) return reply.status(400).send({ error: "VALIDATION", issues: err.issues });
+        return replyDomain(reply, err);
+      }
+    },
+  );
+
+  app.post<{ Params: { partyId: string } }>("/api/parties/:partyId/host/lexicon/chain-start", async (req, reply) => {
+    try {
+      const { party, pack } = lexiconHost(req);
+      store.hostChainStart(party, pack);
+      return snapHost(party);
+    } catch (err) {
+      return replyDomain(reply, err);
+    }
+  });
+
   app.post<{ Params: { partyId: string } }>("/api/parties/:partyId/host/lexicon/decide", async (req, reply) => {
     try {
       const body = z.object({ normalized: z.string().min(1).max(200), accept: z.boolean() }).parse(req.body ?? {});
@@ -1476,6 +1505,8 @@ export async function registerPartyRoutes(
             quizMode: body.quizMode ?? null,
             speedBonusEnabled: body.speedBonusEnabled === true,
             spellingTolerance: typeof body.spellingTolerance === "boolean" ? body.spellingTolerance : null,
+            chainTurnSec: typeof body.chainTurnSec === "number" ? body.chainTurnSec : null,
+            chainAllowRetry: typeof body.chainAllowRetry === "boolean" ? body.chainAllowRetry : null,
           });
         } else if (body.kind === "youtube") {
           const embed = youtubeWatchUrlToEmbedUrl(body.url);

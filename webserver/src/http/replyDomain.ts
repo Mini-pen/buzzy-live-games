@@ -54,6 +54,8 @@ export function replyDomain(reply: FastifyReply, err: unknown): FastifyReply {
     BAD_MERGE: 400,
     LEXICON_NOT_PLAYING: 409,
     RATE_LIMITED: 429,
+    NOT_YOUR_TURN: 409,
+    TURN_OVER: 409,
   };
 
   const status = map[code] ?? 400;

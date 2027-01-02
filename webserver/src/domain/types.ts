@@ -1,3 +1,4 @@
+import type { ChainState } from "./lexiconChainRound.js";
 import type { LexiconListState } from "./lexiconListRound.js";
 import type { ManchePodium } from "./manchePodium.js";
 import type { MancheGameKind } from "./mancheGameKind.js";
@@ -52,6 +53,10 @@ export interface MancheCatalogItem {
    *   Chosen by the host when adding the manche (Décidé Minipen, 31/12/2026).
    */
   spellingTolerance?: boolean | null;
+  /** * Patate chaude: seconds per turn chosen at add time. Null/absent = the round's default. */
+  chainTurnSec?: number | null;
+  /** * Patate chaude « droit à l'erreur ». Null/absent = the round's default. */
+  chainAllowRetry?: boolean | null;
 }
 
 /** * Automatic play mode state. */
@@ -293,6 +298,8 @@ export interface Party {
   lastReadyPhaseTagline?: string | null;
   /** * « Le plus de mots » state of the active manche (§4.11). */
   lexiconList?: LexiconListState | null;
+  /** * Patate chaude state of the active manche (§4.11). */
+  lexiconChain?: ChainState | null;
   /**
    * * Secret-menu flags chosen before this party was created. Other parties are unaffected.
    *   INCERTAIN: FB Coding Agent, 24/12/2026, flags `enableTestPacks` / `enableFamilyAvatars` portés par la partie, à confirmer par Minipen
@@ -468,7 +475,37 @@ export interface PartyGameBoardLexiconList {
   reveal?: import("./lexiconListRound.js").LexiconReveal;
 }
 
+/** * Patate chaude (§4.11): public state, said words included (that is the game). */
+export interface PartyGameBoardLexiconChain {
+  kind: "lexicon_chain";
+  packTitle: string;
+  roundIndex: number;
+  roundTitle: string;
+  roundNumberHuman: number;
+  prompt: string;
+  lexiconTitle: string;
+  phase: "ready" | "playing" | "over";
+  turnSec: number;
+  allowRetry: boolean;
+  spellingTolerance: boolean;
+  totalValid: number;
+  remaining: number;
+  order: string[];
+  alive: string[];
+  eliminated: Array<{ playerId: string; reason: "timeout" | "wrong" }>;
+  currentPlayerId: string | null;
+  turnStartedAt: number | null;
+  turnEndsAt: number | null;
+  turnSerial: number;
+  said: Array<{ label: string; playerId: string }>;
+  lastAttempt: import("./lexiconChainRound.js").ChainAttempt | null;
+  winners: string[];
+  exhausted: boolean;
+  points: Array<{ playerId: string; points: number }>;
+}
+
 export type PartyGameBoardSurface =
+  | PartyGameBoardLexiconChain
   | PartyGameBoardLexiconList
   | PartyGameBoardQuiz
   | PartyGameBoardVideo

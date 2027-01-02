@@ -1656,7 +1656,7 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
 - **Trois nouveaux types de manche**, qui partagent la même chaîne « saisie → reconnaissance → arbitrage → points » :
   1. **« Le plus de mots » (`lexicon_list`)** : un critère (ex. « pays d'Afrique »), un chrono ; chacun écrit en parallèle sur son téléphone le plus de mots possible.
   2. **Petit bac (`lexicon_bac`)** : des colonnes (chacune = un critère) et une lettre tirée ; un mot par colonne commençant par la lettre.
-  3. **Patate chaude (`lexicon_chain`)** : un critère ; les joueurs (ou équipes) donnent un mot chacun leur tour, avec un chrono par tour, sans répéter ce qui a déjà été dit, jusqu'à ce que quelqu'un sèche.
+  3. **Patate chaude (`lexicon_chain`)** : un critère ; les joueurs tapent un mot chacun leur tour, 5 s par tour par défaut, sans répéter ce qui a déjà été dit ; le dernier en jeu gagne.
 - **Critère d'une manche :** combinaison d'étiquettes du lexique, sous la forme « toutes de », « au moins une de », « aucune de » (ex. `continent:afrique` + aucune de `reconnaissance-partielle`). Le serveur en déduit l'**ensemble des réponses valides** de la manche avant de la lancer, et refuse une manche dont l'ensemble est vide.
 
 **Acteurs :**
@@ -1686,12 +1686,18 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
   - Une case est valide si sa réponse est reconnue, remplit le critère de la colonne **et** commence par la lettre.
   - **Barème :** case valide et réponse que personne d'autre n'a donnée dans cette colonne **2 points**, case valide partagée **1 point**, case vide ou refusée 0.
   - **Révélation :** la grille de chacun, puis un exemple de réponse valide pour chaque case restée vide par tous.
-- **Patate chaude (`lexicon_chain`)** — paramètres : lexique, critère, durée d'un tour (10 s par défaut), nombre de vies (1 par défaut), mode **oral** (par défaut) ou **écrit**, joueurs ou équipes.
-  - L'ordre de passage est tiré au sort au lancement et affiché. Le téléphone du joueur dont c'est le tour vibre et affiche « À toi ! » et son chrono.
-  - **Mode oral :** le joueur dit son mot. L'animateur dispose de **Validé** (champ de saisie avec reconnaissance du lexique pour retrouver l'entrée en deux lettres), **Déjà dit** et **Refusé**. **Mode écrit :** le joueur tape son mot, la reconnaissance s'applique sans arbitrage, sauf saisie inconnue.
-  - Un joueur **sèche** quand son chrono expire, ou quand sa réponse est refusée, déjà dite ou hors critère : il perd une vie, et il est éliminé quand il n'en a plus. **Nombre de vies réglable par manche (Décidé Minipen, 31/12/2026)** : paramètre `lives` (entier de 1 à 9), **1 par défaut** (élimination à la première erreur), choisi par l'animateur à l'ajout de la manche. Les vies restantes de chacun sont affichées sur son téléphone et sur la diffusion. Après une vie perdue, le tour passe au joueur suivant.
-  - **Points :** 1 point par mot validé ; le dernier joueur (ou la dernière équipe) en lice gagne **5 points** bonus. Si toutes les réponses valides ont été données, la manche s'arrête et tous les joueurs encore en lice partagent la victoire.
-  - La diffusion affiche les mots déjà dits et le **nombre de réponses encore possibles** (« encore 23 pays sans accès à la mer »).
+- **Patate chaude (`lexicon_chain`)** — règles décidées par Minipen le 02/01/2027 (elles remplacent la proposition du 31/12/2026, dont le réglage « nombre de vies »). Paramètres : lexique, critère, **temps par tour (5 s par défaut)**, option **« droit à l'erreur »** (décochée par défaut), tolérance orthographique ; temps et droit à l'erreur sont choisis par l'animateur à l'ajout de la manche.
+  - **À l'écrit** : chacun son tour, le joueur doit taper un mot valide, pas encore dit, le plus vite possible.
+  - L'ordre de passage est tiré au sort au démarrage et affiché ; seuls les joueurs présents au démarrage jouent (les retardataires regardent). Il faut au moins 2 joueurs.
+  - **Saisie anticipée** : un joueur peut commencer à taper son mot avant son tour. S'il l'envoie avant son tour, le mot est mis en attente sur son téléphone et part automatiquement au début de son tour.
+  - **Temps écoulé sans bonne réponse : le joueur est éliminé**, le tour passe au joueur suivant encore en jeu.
+  - **Droit à l'erreur décoché** : une seule réponse par tour. Bonne, le tour passe ; mauvaise (hors catégorie, déjà dite, inconnue), le joueur est éliminé.
+  - **Droit à l'erreur coché** : une mauvaise réponse n'élimine pas ; le joueur garde le reste de son temps pour d'autres essais.
+  - Une saisie inconnue du lexique compte comme une mauvaise réponse (pas d'arbitrage en direct avec des tours de 5 s). Choix incertain (Jarvis, 02/01/2027), à confirmer par Minipen.
+  - **Fin de manche :** le **dernier joueur en jeu gagne**. Si toutes les réponses valides ont été données, la manche s'arrête et les joueurs encore en jeu partagent la victoire.
+  - **Points :** 1 point par mot validé, **5 points** bonus pour le vainqueur (partagés : 5 chacun). Choix incertain (Jarvis, 02/01/2027), à confirmer par Minipen.
+  - La diffusion affiche le joueur dont c'est le tour, son chrono, les mots déjà dits, les éliminés et le **nombre de réponses encore possibles**.
+  - Un délai de grâce de 0,4 s après la fin du temps absorbe la latence du réseau.
 - **Saisie joueur :** champ texte de 60 caractères au plus, envoi par la touche Entrée ou un bouton. Le champ se vide après chaque envoi pour enchaîner. Le serveur limite le débit (10 envois par tranche de 5 secondes et par joueur) pour éviter le remplissage automatique. Choix incertain (Jarvis, 31/12/2026), à confirmer par Minipen : limite de débit.
 - **Hors ligne pendant une manche :** les réponses déjà envoyées restent acquises ; la reprise de partie (§2.2, `allowPlayerResume`) ramène le joueur dans la manche en cours.
 
@@ -1702,8 +1708,8 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
 3. **« Couronnes et royaumes »** — « Le plus de mots », toutes les monarchies.
 4. **« Les 13 colonies »** — « Le plus de mots », États des 13 colonies d'origine (petit ensemble : le barème par rareté départage).
 5. **« Petit bac géo »** — colonnes Europe, Afrique, Asie, Amériques, Océanie, État américain ; 3 lettres.
-6. **« Patate chaude : pays sans accès à la mer »** — 44 réponses possibles, oral.
-7. **« Patate chaude : États américains »** — 50 réponses, oral.
+6. **« Patate chaude : pays sans accès à la mer »** — 44 réponses possibles.
+7. **« Patate chaude : États américains »** — 50 réponses.
 8. **« Drapeaux étoilés »** — « Le plus de mots », drapeaux qui portent au moins une étoile.
 
 **Critères d'acceptation :**
@@ -1714,7 +1720,7 @@ Cet OK rejoint le CA-76 et le CA-77. Il ne retire pas l'À décider Minipen : le
 4. Une saisie inconnue écrite par trois joueurs n'apparaît qu'une fois dans l'arbitrage de l'animateur, et la décision s'applique aux trois.
 5. « Le plus de mots » : la diffusion n'affiche jamais les mots pendant le chrono ; le barème par rareté donne 3, 2 et 1 points comme décrit ; la révélation liste les réponses que personne n'a trouvées.
 6. Petit bac : aucune lettre tirée ne laisse une colonne sans réponse possible ; « Stop ! » ramène le chrono restant à 10 s ; le barème 2 / 1 / 0 est respecté.
-7. Patate chaude : un mot déjà dit est refusé ; avec 1 vie, un joueur dont le chrono expire est éliminé ; avec 3 vies, il est éliminé à sa troisième erreur et ses vies restantes s'affichent ; la diffusion affiche le nombre de réponses encore possibles ; le dernier en lice gagne le bonus.
+7. Patate chaude : un joueur dont le temps expire est éliminé ; sans droit à l'erreur, une réponse déjà dite l'élimine ; avec droit à l'erreur, elle est refusée et il peut réessayer dans le temps restant ; un mot tapé avant son tour part au début de son tour ; la diffusion affiche le nombre de réponses encore possibles ; le dernier en lice gagne le bonus.
 8. Le pack Géographie contient les 195 États du référentiel, les entrées à reconnaissance partielle étiquetées, et les 50 États américains, avec leurs étiquettes et une date de vérification des sources.
 
 

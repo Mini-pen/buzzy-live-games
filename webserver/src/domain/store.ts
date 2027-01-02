@@ -1,4 +1,14 @@
 import {
+  CHAIN_GRACE_MS,
+  createChainState,
+  dropChainPlayer,
+  startChain,
+  submitChainWord,
+  timeoutChainTurn,
+  type ChainAttempt,
+  type ChainState,
+} from "./lexiconChainRound.js";
+import {
   LEXICON_GRACE_MS,
   createLexiconListState,
   decideLexiconWord,
@@ -24,6 +34,7 @@ import {
 import type { Lexicon, QuizPack } from "../games/pack.js";
 import {
   isLexiconListRound,
+  isLexiconChainRound,
   lexiconValidEntryIds,
   isAudioBlindRound,
   isFreeBuzzRound,
@@ -135,6 +146,9 @@ export class PartyStore {
   /** * « Le plus de mots » : ends the timer server-side, then broadcasts the arbitration screen. */
   private readonly lexiconTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  /** * Patate chaude : one turn timer per party. */
+  private readonly chainTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
   /** * Recognition index per lexicon object (packs are immutable once loaded). */
   private readonly lexiconIndexes = new WeakMap<Lexicon, LexiconIndex>();
 
@@ -160,6 +174,7 @@ export class PartyStore {
     if (!party) return;
     this.clearGraceFinalizeTimer(id);
     this.clearLexiconTimer(id);
+    this.clearChainTimer(id);
     this.indexByJoinCode.delete(party.joinCode.toUpperCase());
     this.parties.delete(id);
   }
@@ -525,6 +540,7 @@ export class PartyStore {
         code: "PLAYER_GONE",
       });
     }
+    this.dropFromChain(party, playerId);
     party.players.delete(playerId);
     party.readyPlayers.delete(playerId);
     party.buzzOrder = party.buzzOrder.filter((id) => id !== playerId);
@@ -649,6 +665,126 @@ export class PartyStore {
     return word;
   }
 
+  // * Patate chaude (`lexicon_chain`, §4.11, règles de Minipen du 02/01/2027) ------------------
+
+  private clearChainTimer(partyId: string): void {
+    const t = this.chainTimers.get(partyId);
+    if (t !== undefined) clearTimeout(t);
+    this.chainTimers.delete(partyId);
+  }
+
+  private lexiconChainContext(party: Party, pack: QuizPack) {
+    if (party.state !== "round_active" || party.activeMancheId === null) {
+      throw Object.assign(new Error("Aucune manche en cours."), { code: "BAD_PHASE" });
+    }
+    const ri = party.currentRoundIndex;
+    const round = ri === null ? undefined : pack.rounds[ri];
+    if (round === undefined || !isLexiconChainRound(round)) {
+      throw Object.assign(new Error("Cette manche n'est pas une patate chaude."), { code: "BAD_ROUND" });
+    }
+    const lexicon = (pack.lexicons ?? []).find((l) => l.id === round.lexiconId);
+    if (!lexicon) throw Object.assign(new Error("Lexique introuvable."), { code: "BAD_ROUND" });
+    let index = this.lexiconIndexes.get(lexicon);
+    if (index === undefined) {
+      index = buildLexiconIndex(lexicon);
+      this.lexiconIndexes.set(lexicon, index);
+    }
+    const key = `${party.activeMancheId}:${ri}`;
+    if (party.lexiconChain?.key !== key) party.lexiconChain = createChainState(key);
+    const item = party.mancheScript.find((m) => m.id === party.activeMancheId);
+    const turnSec = typeof item?.chainTurnSec === "number" ? item.chainTurnSec : round.turnSec;
+    return {
+      round,
+      index,
+      validIds: lexiconValidEntryIds(lexicon, round.criteria),
+      state: party.lexiconChain,
+      turnMs: turnSec * 1000,
+      allowRetry: typeof item?.chainAllowRetry === "boolean" ? item.chainAllowRetry : round.allowRetry,
+      spellingTolerance: typeof item?.spellingTolerance === "boolean" ? item.spellingTolerance : round.spellingTolerance,
+    };
+  }
+
+  /** * Arms the timer of the current turn; when it fires, the player is eliminated (if still due). */
+  private armChainTimer(party: Party, pack: QuizPack): void {
+    this.clearChainTimer(party.id);
+    const state = party.lexiconChain;
+    if (!state || state.phase !== "playing" || state.turnEndsAt === null) {
+      if (state?.phase === "over") this.awardChainPoints(party, state);
+      return;
+    }
+    const serial = state.turnSerial;
+    const delay = Math.max(0, state.turnEndsAt + CHAIN_GRACE_MS - Date.now());
+    const timer = setTimeout(() => {
+      this.chainTimers.delete(party.id);
+      if (party.lexiconChain !== state || state.turnSerial !== serial) return;
+      try {
+        const ctx = this.lexiconChainContext(party, pack);
+        if (timeoutChainTurn(state, Date.now(), ctx.turnMs, ctx.validIds.size)) {
+          this.touch(party);
+          this.armChainTimer(party, pack);
+          this.broadcast(party);
+        } else {
+          this.armChainTimer(party, pack);
+        }
+      } catch {
+        /* * Manche changed meanwhile: nothing to do. */
+      }
+    }, delay + 5);
+    this.chainTimers.set(party.id, timer);
+  }
+
+  /** * Adds the manche points to the players once, when the patate chaude is over. */
+  private awardChainPoints(party: Party, state: ChainState): void {
+    if (state.awarded) return;
+    state.awarded = true;
+    for (const [playerId, pts] of state.points) {
+      const player = party.players.get(playerId);
+      if (player) player.score += pts;
+    }
+  }
+
+  /** * Pack of the running patate chaude, for kicks/merges that do not carry the pack map. */
+  private readonly lastChainPack = new Map<string, QuizPack>();
+
+  hostChainStart(party: Party, pack: QuizPack): void {
+    const ctx = this.lexiconChainContext(party, pack);
+    this.lastChainPack.set(party.id, pack);
+    startChain(ctx.state, [...party.players.keys()], Date.now(), ctx.turnMs);
+    this.touch(party);
+    this.armChainTimer(party, pack);
+    this.broadcast(party);
+  }
+
+  playerChainSubmit(party: Party, pack: QuizPack, playerId: string, text: string): ChainAttempt {
+    const ctx = this.lexiconChainContext(party, pack);
+    const attempt = submitChainWord(
+      ctx.state,
+      playerId,
+      text,
+      { index: ctx.index, validIds: ctx.validIds, spellingTolerance: ctx.spellingTolerance, allowRetry: ctx.allowRetry, turnMs: ctx.turnMs },
+      Date.now(),
+    );
+    this.touch(party);
+    if (attempt.outcome !== "rejected") this.armChainTimer(party, pack);
+    this.broadcast(party);
+    return attempt;
+  }
+
+  /** * Kick / merge during a patate chaude: the game goes on without that player. */
+  private dropFromChain(party: Party, playerId: string, packs?: Map<string, QuizPack>): void {
+    const state = party.lexiconChain;
+    if (!state || state.phase !== "playing") return;
+    const pack = packs ? quizPackFromLoadedId(packs, party.loadedPackId) : this.lastChainPack.get(party.id) ?? null;
+    if (!pack) return;
+    try {
+      const ctx = this.lexiconChainContext(party, pack);
+      dropChainPlayer(state, playerId, Date.now(), ctx.turnMs, ctx.validIds.size);
+      this.armChainTimer(party, pack);
+    } catch {
+      /* * Not a chain round any more. */
+    }
+  }
+
   /** * The player's own words and their status (never broadcast: words stay private until the reveal). */
   playerLexiconWords(party: Party, pack: QuizPack, playerId: string): LexiconWord[] {
     const ctx = this.lexiconListContext(party, pack);
@@ -721,6 +857,18 @@ export class PartyStore {
     if (party.quizHandPlayerId === removedId) party.quizHandPlayerId = survivor.id;
     if (party.decidedBuzzWinnerId === removedId) party.decidedBuzzWinnerId = survivor.id;
 
+    // * The surviving row keeps playing the patate chaude in place of the removed one.
+    const chain = party.lexiconChain;
+    if (chain && chain.phase === "playing") {
+      chain.order = chain.order.map((id) => (id === removedId ? survivor.id : id)).filter((id, i, a) => a.indexOf(id) === i);
+      chain.alive = chain.alive.map((id) => (id === removedId ? survivor.id : id)).filter((id, i, a) => a.indexOf(id) === i);
+      if (chain.currentPlayerId === removedId) chain.currentPlayerId = survivor.id;
+      const pts = chain.points.get(removedId);
+      if (pts !== undefined) {
+        chain.points.set(survivor.id, (chain.points.get(survivor.id) ?? 0) + pts);
+        chain.points.delete(removedId);
+      }
+    }
     party.players.delete(removedId);
     this.touch(party);
     this.notify(party.id, party, { kind: "player_kicked", playerId: removedId });
@@ -1982,6 +2130,13 @@ export class PartyStore {
       throw Object.assign(new Error("BAD_ROUND"), { code: "BAD_ROUND" });
     }
     const round = pack.rounds[ri];
+    if (isLexiconChainRound(round)) {
+      if (party.lexiconChain?.phase !== "over") {
+        throw Object.assign(new Error("La patate chaude n'est pas finie."), { code: "BAD_PHASE" });
+      }
+      this.markRoundExhausted(party);
+      throw Object.assign(new Error("Fin de la manche — passez à la suivante."), { code: "ROUND_EXHAUSTED" });
+    }
     if (isLexiconListRound(round)) {
       // * One timed cue per manche: « suivant » after the reveal closes the manche.
       if (party.lexiconList?.phase !== "revealed") {

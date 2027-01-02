@@ -37,6 +37,7 @@ import {
 import { GAME_KIND_META, mancheMeta } from "../../src/domain/mancheGameKind";
 import { buildIdFromScriptSources, isNewBuildAvailable } from "../../src/domain/clientBuild";
 import { LexiconListBoard, type LexiconBoardContext, type LexiconListBoardView } from "./lexiconListBoard";
+import { LexiconChainBoard, type LexiconChainBoardView } from "./lexiconChainBoard";
 import {
   markTutorialSeen,
   readSeenTutorials,
@@ -186,6 +187,7 @@ interface PartyGameBoardReadyHold {
 }
 
 type PartyGameBoardSurface =
+  | LexiconChainBoardView
   | LexiconListBoardView
   | PartyGameBoardQuiz
   | PartyGameBoardVideo
@@ -2386,6 +2388,14 @@ function GameBoardPanel(props: {
   /** * « Le plus de mots » : who is looking and how to act (player / host / broadcast). */
   lexicon?: LexiconBoardContext;
 }): JSX.Element | null {
+  if (props.board !== null && props.board.kind === "lexicon_chain") {
+    return (
+      <LexiconChainBoard
+        board={props.board}
+        ctx={props.lexicon ?? { audience: "broadcast", partyId: "", players: [] }}
+      />
+    );
+  }
   if (props.board !== null && props.board.kind === "lexicon_list") {
     return (
       <LexiconListBoard
@@ -2991,12 +3001,15 @@ function Play(): JSX.Element {
   const [tutorialCanSkip, setTutorialCanSkip] = useState(false);
   const [readyLoading, setReadyLoading] = useState(false);
   // * « Le plus de mots » : the timer starting closes the tutorial, not to eat the player's time.
-  const lexiconPhase = snap?.gameBoard?.kind === "lexicon_list" ? snap.gameBoard.phase : null;
+  const lexiconBoardKind =
+    snap?.gameBoard?.kind === "lexicon_list" || snap?.gameBoard?.kind === "lexicon_chain" ? snap.gameBoard.kind : null;
+  const lexiconPhase =
+    snap?.gameBoard?.kind === "lexicon_list" || snap?.gameBoard?.kind === "lexicon_chain" ? snap.gameBoard.phase : null;
   useEffect(() => {
-    if (lexiconPhase !== "playing" || tutorialGameKind !== "lexicon_list") return;
-    markTutorialSeen(persistentBucket(), "player", pid, "lexicon_list");
+    if (lexiconPhase !== "playing" || lexiconBoardKind === null || tutorialGameKind !== lexiconBoardKind) return;
+    markTutorialSeen(persistentBucket(), "player", pid, lexiconBoardKind);
     setTutorialGameKind(null);
-  }, [lexiconPhase, tutorialGameKind, pid]);
+  }, [lexiconPhase, lexiconBoardKind, tutorialGameKind, pid]);
   const snapTutorialEnabled = snap?.tutorialsEnabled;
   const snapActiveGameKind = snap?.activeGameKind ?? null;
   /**
@@ -3667,7 +3680,7 @@ function Play(): JSX.Element {
         />
       </QuestionCountdownFrame>
 
-      {snap.gameBoard?.kind === "lexicon_list" ? null : (
+      {snap.gameBoard?.kind === "lexicon_list" || snap.gameBoard?.kind === "lexicon_chain" ? null : (
         <section className="bz-buzz-hero">{buzzerControl}</section>
       )}
 
@@ -4359,6 +4372,9 @@ function Admin(): JSX.Element {
   const [modalPackRound, setModalPackRound] = useState<"all" | number>("all");
   /** * Lexicon rounds (§4.11): small spelling mistakes accepted, chosen per manche. */
   const [modalSpellingTolerance, setModalSpellingTolerance] = useState(true);
+  /** * Patate chaude (§4.11) : seconds per turn (5 by default) and « droit à l'erreur ». */
+  const [modalChainTurnSec, setModalChainTurnSec] = useState(5);
+  const [modalChainAllowRetry, setModalChainAllowRetry] = useState(false);
   const [modalMancheTitle, setModalMancheTitle] = useState("");
   const [modalSiteUrl, setModalSiteUrl] = useState("");
   const [modalLocalVideoPick, setModalLocalVideoPick] = useState("");
@@ -4716,8 +4732,15 @@ function Admin(): JSX.Element {
             packRoundIndex,
             quizMode: modalQuizMode,
             speedBonusEnabled: modalQuizMode === "everyone" && modalSpeedBonus,
-            ...(packRounds[packRoundIndex]?.gameKind === "lexicon_list"
+            ...(packRounds[packRoundIndex]?.gameKind === "lexicon_list" ||
+            packRounds[packRoundIndex]?.gameKind === "lexicon_chain"
               ? { spellingTolerance: modalSpellingTolerance }
+              : {}),
+            ...(packRounds[packRoundIndex]?.gameKind === "lexicon_chain"
+              ? {
+                  chainTurnSec: Math.min(60, Math.max(2, Math.round(modalChainTurnSec || 5))),
+                  chainAllowRetry: modalChainAllowRetry,
+                }
               : {}),
           });
         }
@@ -4766,6 +4789,8 @@ function Admin(): JSX.Element {
     modalPackBasename,
     modalPackRound,
     modalSpellingTolerance,
+    modalChainTurnSec,
+    modalChainAllowRetry,
     modalQuizMode,
     modalSiteUrl,
     modalSpeedBonus,
@@ -6082,16 +6107,46 @@ function Admin(): JSX.Element {
                     const rounds = pk?.rounds ?? [];
                     const chosen =
                       rounds.length <= 1 || modalPackRound === "all" ? rounds : [rounds[modalPackRound]];
-                    if (!chosen.some((r) => r?.gameKind === "lexicon_list")) return null;
+                    const hasWords = chosen.some(
+                      (r) => r?.gameKind === "lexicon_list" || r?.gameKind === "lexicon_chain",
+                    );
+                    const hasChain = chosen.some((r) => r?.gameKind === "lexicon_chain");
+                    if (!hasWords) return null;
                     return (
-                      <label style={{ display: "block", marginBottom: 8 }}>
-                        <input
-                          type="checkbox"
-                          checked={modalSpellingTolerance}
-                          onChange={(event) => setModalSpellingTolerance(event.target.checked)}
-                        />{" "}
-                        Jeux de mots : petites fautes d&apos;orthographe tolérées (sinon orthographe exacte)
-                      </label>
+                      <>
+                        <label style={{ display: "block", marginBottom: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={modalSpellingTolerance}
+                            onChange={(event) => setModalSpellingTolerance(event.target.checked)}
+                          />{" "}
+                          Jeux de mots : petites fautes d&apos;orthographe tolérées (sinon orthographe exacte)
+                        </label>
+                        {hasChain ? (
+                          <>
+                            <label style={{ display: "block", marginBottom: 8 }}>
+                              Patate chaude : secondes par tour{" "}
+                              <input
+                                type="number"
+                                min={2}
+                                max={60}
+                                value={modalChainTurnSec}
+                                style={{ width: 70 }}
+                                onChange={(event) => setModalChainTurnSec(Number(event.target.value))}
+                              />
+                            </label>
+                            <label style={{ display: "block", marginBottom: 8 }}>
+                              <input
+                                type="checkbox"
+                                checked={modalChainAllowRetry}
+                                onChange={(event) => setModalChainAllowRetry(event.target.checked)}
+                              />{" "}
+                              Droit à l&apos;erreur : une mauvaise réponse n&apos;élimine pas, le joueur réessaie
+                              dans son temps (sinon une seule réponse par tour)
+                            </label>
+                          </>
+                        ) : null}
+                      </>
                     );
                   })()}
                   <label style={{ display: "block", marginBottom: 8 }}>
@@ -6601,7 +6656,8 @@ function Broadcast(): JSX.Element {
    * * Nobody touches the projected screen: its tutorial closes by itself after 30 s, or as soon as a
    *   « Le plus de mots » timer starts (it hid the whole manche, reveal included).
    */
-  const broadcastLexiconPhase = snap?.gameBoard?.kind === "lexicon_list" ? snap.gameBoard.phase : null;
+  const broadcastLexiconPhase =
+    snap?.gameBoard?.kind === "lexicon_list" || snap?.gameBoard?.kind === "lexicon_chain" ? snap.gameBoard.phase : null;
   useEffect(() => {
     if (tutorialGameKind === null) return undefined;
     const close = (): void => {

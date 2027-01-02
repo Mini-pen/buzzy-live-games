@@ -1,7 +1,7 @@
 {
- "id": "geographie-v1",
+ "id": "geographie-v2",
  "title": "Géographie",
- "version": 1,
+ "version": 2,
  "lexicons": [
   {
    "id": "pays-du-monde",
@@ -7651,6 +7651,57 @@
    },
    "durationSec": 90,
    "scoring": "rarity"
+  },
+  {
+   "kind": "lexicon_chain",
+   "id": "patate-enclaves",
+   "title": "Patate chaude : pays sans accès à la mer",
+   "prompt": "Un pays sans accès à la mer",
+   "lexiconId": "pays-du-monde",
+   "criteria": {
+    "all": [
+     "geo:sans-acces-a-la-mer"
+    ],
+    "any": [],
+    "none": [
+     "reconnaissance-partielle"
+    ]
+   },
+   "turnSec": 5,
+   "allowRetry": false
+  },
+  {
+   "kind": "lexicon_chain",
+   "id": "patate-etats-us",
+   "title": "Patate chaude : États américains",
+   "prompt": "Un État des États-Unis",
+   "lexiconId": "etats-des-etats-unis",
+   "criteria": {
+    "all": [],
+    "any": [],
+    "none": []
+   },
+   "turnSec": 5,
+   "allowRetry": false
+  },
+  {
+   "kind": "lexicon_chain",
+   "id": "patate-europe",
+   "title": "Patate chaude : pays d'Europe",
+   "prompt": "Un pays d'Europe",
+   "lexiconId": "pays-du-monde",
+   "criteria": {
+    "all": [],
+    "any": [
+     "continent:europe",
+     "aussi-continent:europe"
+    ],
+    "none": [
+     "reconnaissance-partielle"
+    ]
+   },
+   "turnSec": 5,
+   "allowRetry": false
   }
  ]
 }
